@@ -49,6 +49,8 @@ foreach ($roots as $root) {
         header('Content-Length: ' . filesize($local));
         header('Cache-Control: public, max-age=86400');
         header('Access-Control-Allow-Origin: *');
+        header('X-Content-Type-Options: nosniff');
+        if ($ext === 'svg') header('Content-Security-Policy: sandbox');
         readfile($local);
         exit;
     }
@@ -62,8 +64,8 @@ if (function_exists('curl_init')) {
         CURLOPT_FOLLOWLOCATION => true,
         CURLOPT_TIMEOUT        => 20,
         CURLOPT_CONNECTTIMEOUT => 8,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => 0,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_USERAGENT      => 'apptatoo/1.0',
     ]);
     $body = curl_exec($ch);
@@ -75,6 +77,8 @@ if (function_exists('curl_init')) {
         header('Content-Length: ' . strlen($body));
         header('Cache-Control: public, max-age=86400');
         header('Access-Control-Allow-Origin: *');
+        header('X-Content-Type-Options: nosniff');
+        if ($ext === 'svg') header('Content-Security-Policy: sandbox');
         echo $body;
         exit;
     }

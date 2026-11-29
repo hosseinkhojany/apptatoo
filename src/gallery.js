@@ -34,6 +34,10 @@ let colorLocked = true;
 let categoryData = null;
 let selected = null;
 let modelReady = Boolean(window.__modelReady);
+let modelFailed = false;
+let modelDelayed = false;
+let modelWaitTimer = null;
+const MODEL_DELAY_MS = 30000;
 let currentCategory = '';
 let currentText = '';
 let catalogPage = 1;
@@ -41,13 +45,43 @@ let catalogToken = 0;
 
 window.addEventListener('app:model-ready', () => {
   modelReady = true;
+  if (modelWaitTimer) { clearTimeout(modelWaitTimer); modelWaitTimer = null; }
   updateApplyBtn();
 });
 
+// WebGL یا ساخت رندرر شکست خورد — گالری پیام درستی نشان می‌دهد و دکمه‌ی تلاش دوباره فعال می‌شود
+window.addEventListener('app:model-error', () => {
+  modelFailed = true;
+  if (modelWaitTimer) { clearTimeout(modelWaitTimer); modelWaitTimer = null; }
+  setMessage('مدل سه‌بعدی در این مرورگر/دستگاه در دسترس نیست (WebGL روشن نیست).');
+  updateApplyBtn();
+});
+
+// اگر مدل (به‌ویژه GLB سنگین ۱۰ مگابایتی) بیش از حد طول کشید، کاربر بی‌نهایت
+// منتظر نمی‌ماند: دکمه‌ی «تلاش دوباره» (رفرش) نمایش داده می‌شود.
+modelWaitTimer = setTimeout(() => {
+  modelWaitTimer = null;
+  if (modelReady || modelFailed) return;
+  modelDelayed = true;
+  updateApplyBtn();
+}, MODEL_DELAY_MS);
+
 function updateApplyBtn() {
+  const retryBtn = document.getElementById('model-retry-btn');
+  if (retryBtn) retryBtn.hidden = !(modelFailed || modelDelayed);
   if (!selected) {
     applyBtn.disabled = true;
     applyBtn.textContent = 'ابتدا یک طرح انتخاب کنید';
+    return;
+  }
+  if (modelFailed) {
+    applyBtn.disabled = true;
+    applyBtn.textContent = 'مدل سه‌بعدی در این مرورگر در دسترس نیست';
+    return;
+  }
+  if (modelDelayed) {
+    applyBtn.disabled = true;
+    applyBtn.textContent = 'مدل هنوز آماده نشده — دکمه‌ی تلاش دوباره را بزنید';
     return;
   }
   if (!modelReady) {
@@ -454,6 +488,11 @@ function setPanelOpen(open) {
 }
 
 panelHandle.addEventListener('click', () => setPanelOpen(!panel.classList.contains('open')));
+
+const modelRetryBtn = document.getElementById('model-retry-btn');
+if (modelRetryBtn) {
+  modelRetryBtn.addEventListener('click', () => { location.reload(); });
+}
 
 subscribe(() => {
   if (activeTab === 'tattoo' && currentCategory === BUNDLED) renderBundled();

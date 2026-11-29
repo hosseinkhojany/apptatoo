@@ -370,6 +370,19 @@
       transition: opacity 0.2s;
     }
     #apply-btn:disabled { opacity: 0.4; cursor: default; }
+    #model-retry-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: #6e3535;
+      color: #ffd9d9;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    #model-retry-btn:hover { background: #844141; }
+    #model-retry-btn[hidden] { display: none; }
 
     /* ==================== موبایل: پنل به‌صورت شیت پایین ==================== */
     @media (max-width: 860px) {
@@ -546,6 +559,7 @@
 
     <footer id="gallery-foot">
       <button id="apply-btn" type="button" disabled>ابتدا یک طرح انتخاب کنید</button>
+      <button id="model-retry-btn" type="button" hidden>تلاش دوباره برای آماده‌سازی مدل</button>
     </footer>
   </div>
 

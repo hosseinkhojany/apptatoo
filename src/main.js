@@ -13,6 +13,9 @@ import { createInkMaterial, updateInkGeometryUniforms, setInkPreset, setInkParam
 import { loadLocalPack, getItems, subscribe } from './tattoo-library.js?v=5';
 
 const MODEL_URL = 'assets/models/standing_man.glb';
+// سقف انتظار برای بارگذاری مدل: اگر شبکه کند باشد، کاربر بی‌نهایت صبر نمی‌کند
+// و برنامه با مانکن پیش‌فرض ادامه می‌یابد (همان مسیر خطای GLB).
+const MODEL_TIMEOUT_MS = 25000;
 // پوز ثابت برای قرارگیری دقیق تتو (اگر مدل چنین کلیپی دارد)
 const PLACEMENT_POSE = 'TPose';
 const DEFAULT_ANIMATION = 'idle';
@@ -64,7 +67,16 @@ const viewRegionListEl = document.getElementById('view-region-list');
 function setHint(text) { hintEl.textContent = text; }
 
 // ---------- رندرر، صحنه، دوربین ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch (err) {
+  // بدون WebGL کل ماژول نمی‌تواند ادامه دهد؛ به گالری خبر بدهیم که به‌جای
+  // دکمه‌ی همیشه‌غیرفعال، پیام و دکمه‌ی تلاش دوباره نشان داده شود.
+  modelStatusEl.textContent = 'مدل سه‌بعدی در این مرورگر/دستگاه در دسترس نیست (WebGL روشن نیست)';
+  window.dispatchEvent(new Event('app:model-error'));
+  throw err;
+}
 // سقف ۲: روی موبایل‌های با devicePixelRatio سه به بالا، رندر بی‌دلیل سنگین می‌شود
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -134,8 +146,11 @@ const animationActions = new Map(); // name -> AnimationAction
 let activeAction = null;
 
 async function loadModel() {
+  const load = new GLTFLoader().loadAsync(MODEL_URL);
+  const timeout = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('timeout')), MODEL_TIMEOUT_MS));
   try {
-    const gltf = await new GLTFLoader().loadAsync(MODEL_URL);
+    const gltf = await Promise.race([load, timeout]);
     modelStatusEl.textContent = 'مدل: ' + MODEL_URL.split('/').pop();
     if (gltf.animations.length > 0) {
       mixer = new THREE.AnimationMixer(gltf.scene);
@@ -145,8 +160,11 @@ async function loadModel() {
       }
     }
     return gltf.scene;
-  } catch {
-    modelStatusEl.textContent = 'مدل: مانکن پیش‌فرض (برای استفاده از مدل خودتان، فایل GLB را در assets/models قرار دهید)';
+  } catch (err) {
+    const why = err && err.message === 'timeout'
+      ? 'بارگذاری مدل بیش از حد طول کشید'
+      : 'بارگذاری مدل ناموفق بود';
+    modelStatusEl.textContent = 'مدل: ' + why + '؛ مانکن پیش‌فرض (برای استفاده از مدل خودتان، فایل GLB را در assets/models قرار دهید)';
     return createMannequin();
   }
 }
