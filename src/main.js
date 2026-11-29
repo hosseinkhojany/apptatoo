@@ -8,7 +8,7 @@ import { createRelaxedIdleClip } from './idle-motion.js';
 import { restWorldMap, retargetClip, checkBindPoseMatch } from './retarget.js';
 import { buildStudioEnvironment, setupStudioLights, fitShadowCamera, createShadowCatcher } from './studio.js';
 import { createCameraNav, fullBodyView, VIEW_DIRECTIONS, BODY_REGIONS } from './camera-nav.js';
-import { applySkinMaterial, classifySkinMaterial, averageTextureColor, setSkinParam, skinUniforms, getSkinDetailMap } from './skin.js';
+import { applySkinMaterial, classifySkinMaterial, averageTextureColor, setSkinParam, skinUniforms, getSkinDetailMap } from './skin.js?v=2';
 import { createInkMaterial, updateInkGeometryUniforms, setInkPreset, setInkParam, detectArtColor, INK_PRESETS } from './ink.js';
 import { loadLocalPack, getItems, subscribe } from './tattoo-library.js?v=5';
 
@@ -770,10 +770,10 @@ updateSkinLabels();
 // بازنشانی پوست به مقادیر پیش‌فرض. فقط روی متریال پوست/جوهر اثر دارد و جای
 // تتوها، اندازه/چرخش/شفافیت یا زاویه‌ی دوربین را تغییر نمی‌دهد.
 document.getElementById('skin-reset-btn').addEventListener('click', () => {
-  skinDetailInput.value = '85';
+  skinDetailInput.value = '0';
   skinSssInput.value = '55';
   skinGlossInput.value = '48';
-  setSkinParam('detailScale', 0.85);
+  setSkinParam('detailScale', 0);
   setSkinParam('sssStrength', 0.55);
   setSkinParam('roughBias', 0);
   updateSkinLabels();

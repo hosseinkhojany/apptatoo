@@ -1,7 +1,7 @@
 // متریال تتو: جوهر باید بخشی از خودِ پوست باشد، نه برچسبی روی آن.
 // پس همان ریزبافت، همان زبری و همان پخش زیرپوستیِ پوست را می‌گیرد و فقط albedo فرق می‌کند.
 import * as THREE from 'three';
-import { skinUniforms, skinChunks, getSkinDetailMap } from './skin.js';
+import { skinUniforms, skinChunks, getSkinDetailMap } from './skin.js?v=2';
 import { TILE_METERS } from './skin-texture.js';
 
 export const INK_PRESETS = [

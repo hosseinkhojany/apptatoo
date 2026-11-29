@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createSkinDetailTexture, TILE_METERS } from './skin-texture.js';
 
 export const SKIN_DEFAULTS = {
-  detailScale: 0.85,
+  detailScale: 0.0,
   roughVar: 0.18,
   roughBlotch: 0.10,
   roughBias: 0.0,
