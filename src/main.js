@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { buildWrapDecalGeometry } from './decal-wrap.js';
-import { prepareRegionMeshes, focusRegion, resetFocus, isFocused, getFocusedRegion, regionOfMesh } from './body-focus.js?v=3';
+import { prepareRegionMeshes, focusRegion, resetFocus, isFocused, getFocusedRegion, regionOfMesh } from './body-focus.js?v=4';
 import { createRelaxedIdleClip } from './idle-motion.js';
 import { restWorldMap, retargetClip, checkBindPoseMatch } from './retarget.js';
 import { buildStudioEnvironment, setupStudioLights, fitShadowCamera, createShadowCatcher } from './studio.js';

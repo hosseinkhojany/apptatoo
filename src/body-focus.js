@@ -12,6 +12,14 @@ import * as THREE from 'three';
 
 // میزان دیده‌شدن بقیه‌ی بدن هنگام تمرکز. هر چه کمتر، بقیه نامحسوس‌تر.
 const GHOST_OPACITY = 0.05;
+// در نزدیکی مرکز ناحیه‌ی تمرکز، شبح قدری نمایان‌تر می‌شود تا به‌جای خطِ تیزِ مرزِ
+// برشِ هندسی، محو شدن گرادیانی نرم دیده شود.
+const GHOST_EDGE_OPACITY = 0.35;
+// توان افت گرادیان شبح: بزرگ‌تر = افت سریع‌تر از مرکز، کوچک‌تر = محویِ پهن‌تر
+const GHOST_FADE_POW = 1.5;
+
+// ریشه‌ی مدل برای به‌روزرسانی matrixWorld هنگام محاسبه‌ی گرادیان
+let rootNode = null;
 
 /** استخوان → ناحیه. ترتیب مهم است (ForeArm قبل از Arm، UpLeg قبل از Leg). */
 const BONE_REGION_RULES = [
@@ -54,6 +62,7 @@ let prepared = false;
  */
 export function prepareRegionMeshes(root) {
   if (prepared) return regionMeshes.length;
+  rootNode = root;
 
   const sourceMeshes = [];
   root.traverse((o) => {
@@ -73,6 +82,16 @@ export function prepareRegionMeshes(root) {
 
     const bones = src.skeleton.bones;
     const nVerts = geo.attributes.position.count;
+
+    // نقشه‌ی نرم‌شدن شبح (`focusFade`): مقدار ۱ یعنی شبحِ نمایانِ نزدیکِ مرکزِ تمرکز،
+    // ۰ یعنی کاملاً محو. همه‌ی زیرمش‌های همین مش به‌صورت مشترک به این attribute نگاه
+    // می‌کنند و با هر تمرکز جدید به‌روزرسانی می‌شود.
+    if (!geo.attributes.focusFade) {
+      const fade = new THREE.BufferAttribute(new Float32Array(nVerts), 1);
+      fade.setUsage(THREE.DynamicDrawUsage);
+      for (let i = 0; i < nVerts; i++) fade.setX(i, 1);
+      geo.setAttribute('focusFade', fade);
+    }
 
     // ناحیه‌ی هر رأس بر اساس استخوان غالب
     const vertRegion = new Array(nVerts);
@@ -167,8 +186,8 @@ export function getRegionMeshes() {
 // گوست / بازگردانی
 // ---------------------------------------------------------------------------
 
-function makeGhostMaterial(orig) {
-  return new THREE.MeshStandardMaterial({
+function makeGhostMaterial(orig, geometry) {
+  const mat = new THREE.MeshStandardMaterial({
     name: (orig.name || 'mat') + '_ghost',
     color: orig.color ? orig.color.clone() : new THREE.Color(0xffffff),
     map: orig.map || null,
@@ -179,11 +198,77 @@ function makeGhostMaterial(orig) {
     depthWrite: false,
     side: orig.side,
   });
+  // مش بدون نقشه‌ی نرم‌شدن (مثل مانکن پیش‌فرض غیراسکین) رفتار قبلی را دارد
+  if (!geometry || !geometry.attributes || !geometry.attributes.focusFade) return mat;
+
+  // شفافیت هر رأس از نقشه‌ی focusFade: نزدیک مرکزِ تمرکز نمایان‌تر تا مرزِ تیزِ
+  // برشِ هندسی به محویِ گرادیانی تبدیل شود.
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\nattribute float focusFade;\nvarying float vFocusFade;',
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      'vFocusFade = focusFade;\n#include <begin_vertex>',
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <common>',
+      '#include <common>\nvarying float vFocusFade;',
+    );
+    const base = GHOST_OPACITY.toFixed(3);
+    const edge = GHOST_EDGE_OPACITY.toFixed(3);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `diffuseColor.a = mix( ${base}, ${edge}, pow( clamp( vFocusFade, 0.0, 1.0 ), ${GHOST_FADE_POW.toFixed(3)} ) );\n#include <opaque_fragment>`,
+    );
+  };
+  mat.customProgramCacheKey = () => 'ghost-fade';
+  return mat;
+}
+
+// مرکز غلظت (میانگین موقعیت جهانی رأس‌ها) ناحیه‌ی تمرکز و دورترین فاصله از آن در
+// بقیه‌ی بدن — این دو پارامتر دامنه‌ی گرادیان نرمِ شبح را می‌سازند.
+function computeGhostGradient(regionId) {
+  const pivot = new THREE.Vector3();
+  const tmp = new THREE.Vector3();
+  let count = 0;
+  let maxDist = 1e-3;
+
+  for (const mesh of regionMeshes) {
+    if (!mesh.isMesh || mesh.userData.region !== regionId) continue;
+    const pos = mesh.geometry.attributes.position;
+    const index = mesh.geometry.index;
+    const n = index ? index.count : pos.count;
+    for (let v = 0; v < n; v++) {
+      tmp.fromBufferAttribute(pos, index ? index.getX(v) : v).applyMatrix4(mesh.matrixWorld);
+      pivot.add(tmp);
+      count++;
+    }
+  }
+  if (count > 0) pivot.divideScalar(count);
+
+  for (const mesh of regionMeshes) {
+    if (!mesh.isMesh || mesh.userData.region === regionId) continue;
+    const pos = mesh.geometry.attributes.position;
+    const index = mesh.geometry.index;
+    const n = index ? index.count : pos.count;
+    for (let v = 0; v < n; v++) {
+      tmp.fromBufferAttribute(pos, index ? index.getX(v) : v).applyMatrix4(mesh.matrixWorld);
+      const d = tmp.distanceTo(pivot);
+      if (d > maxDist) maxDist = d;
+    }
+  }
+
+  return { pivot, maxDist };
 }
 
 export function focusRegion(regionId) {
   currentFocus = regionId;
+  if (rootNode) rootNode.updateMatrixWorld(true);
+  const { pivot, maxDist } = computeGhostGradient(regionId);
 
+  const tmp = new THREE.Vector3();
   for (const mesh of regionMeshes) {
     if (!mesh.isMesh) continue;
     if (!originals.has(mesh.uuid)) {
@@ -198,9 +283,28 @@ export function focusRegion(regionId) {
         entry.isGhost = false;
       }
     } else if (!entry.isGhost) {
-      mesh.material = makeGhostMaterial(entry.mat);
+      mesh.material = makeGhostMaterial(entry.mat, mesh.geometry);
       entry.isGhost = true;
     }
+
+    // به‌روزرسانی نقشه‌ی نرم‌شدن: ناحیه‌ی هدف = ۱ (کامل)، شبح‌ها افت تدریجی از مرکز
+    const fade = mesh.geometry && mesh.geometry.attributes.focusFade;
+    if (!fade) continue;
+    const pos = mesh.geometry.attributes.position;
+    const index = mesh.geometry.index;
+    const n = index ? index.count : pos.count;
+    let touched = false;
+    for (let v = 0; v < n; v++) {
+      const vi = index ? index.getX(v) : v;
+      if (isTarget) {
+        fade.setX(vi, 1);
+      } else {
+        tmp.fromBufferAttribute(pos, vi).applyMatrix4(mesh.matrixWorld);
+        fade.setX(vi, Math.max(0, 1 - tmp.distanceTo(pivot) / maxDist));
+      }
+      touched = true;
+    }
+    if (touched) fade.needsUpdate = true;
   }
 }
 
@@ -209,8 +313,22 @@ export function resetFocus() {
   for (const mesh of regionMeshes) {
     const entry = originals.get(mesh.uuid);
     if (!entry) continue;
-    mesh.material = entry.mat;
-    entry.isGhost = false;
+    if (entry.isGhost) {
+      mesh.material = entry.mat;
+      entry.isGhost = false;
+    }
+    // نقشه‌ی نرم‌شدن را به حالت کامل برگردان (شبحی در کار نیست)
+    const fade = mesh.geometry && mesh.geometry.attributes.focusFade;
+    if (!fade) continue;
+    const pos = mesh.geometry.attributes.position;
+    const index = mesh.geometry.index;
+    const n = index ? index.count : pos.count;
+    let touched = false;
+    for (let v = 0; v < n; v++) {
+      fade.setX(index ? index.getX(v) : v, 1);
+      touched = true;
+    }
+    if (touched) fade.needsUpdate = true;
   }
 }
 
