@@ -103,7 +103,9 @@ controls.maxDistance = 6;
 
 const studioLights = setupStudioLights(scene);
 studioLights.key.castShadow = true;
-studioLights.key.shadow.mapSize.set(2048, 2048);
+// روی موبایل سایه‌ی ۱۰۲۴ کافی است؛ ۲۰۴۸ فقط روی دسکتاپ (صرفه‌جویی در VRAM/زمان فریم)
+const lowSpecDevice = window.matchMedia('(max-width: 860px)').matches || navigator.maxTouchPoints > 0;
+studioLights.key.shadow.mapSize.set(lowSpecDevice ? 1024 : 2048, lowSpecDevice ? 1024 : 2048);
 studioLights.key.shadow.bias = -0.0004;
 studioLights.key.shadow.normalBias = 0.02;
 
@@ -706,13 +708,13 @@ function selectDecal(t) {
 sizeInput.addEventListener('input', () => {
   if (!selectedDecal) return;
   selectedDecal.size = Number(sizeInput.value) / 100;
-  rebuildDecal(selectedDecal);
+  scheduleDecalRebuild();
   updateEditorLabels();
 });
 rotationInput.addEventListener('input', () => {
   if (!selectedDecal) return;
   selectedDecal.rotation = THREE.MathUtils.degToRad(Number(rotationInput.value));
-  rebuildDecal(selectedDecal);
+  scheduleDecalRebuild();
   updateEditorLabels();
 });
 opacityInput.addEventListener('input', () => {
@@ -733,6 +735,18 @@ inkSpreadInput.addEventListener('input', () => {
 });
 
 // ---------- اسلایدرهای پوست (روی همه‌ی متریال‌های پوست و همه‌ی تتوها اثر دارند) ----------
+// بازسازی هندسه‌ی دکال ژئودزیک سنگین است؛ موقع درگ اسلایدر، به‌جای بازسازی در هر
+// رویداد، یک بار در فریم بعدی انجام می‌شود. نتیجه‌ی نهایی با حالت قبلی یکی است.
+let decalRebuildQueued = false;
+function scheduleDecalRebuild() {
+  if (decalRebuildQueued) return;
+  decalRebuildQueued = true;
+  requestAnimationFrame(() => {
+    decalRebuildQueued = false;
+    if (selectedDecal) rebuildDecal(selectedDecal);
+  });
+}
+
 function updateSkinLabels() {
   skinDetailVal.textContent = skinDetailInput.value + '٪';
   skinSssVal.textContent = skinSssInput.value + '٪';
@@ -752,6 +766,18 @@ skinGlossInput.addEventListener('input', () => {
   updateSkinLabels();
 });
 updateSkinLabels();
+
+// بازنشانی پوست به مقادیر پیش‌فرض. فقط روی متریال پوست/جوهر اثر دارد و جای
+// تتوها، اندازه/چرخش/شفافیت یا زاویه‌ی دوربین را تغییر نمی‌دهد.
+document.getElementById('skin-reset-btn').addEventListener('click', () => {
+  skinDetailInput.value = '85';
+  skinSssInput.value = '55';
+  skinGlossInput.value = '48';
+  setSkinParam('detailScale', 0.85);
+  setSkinParam('sssStrength', 0.55);
+  setSkinParam('roughBias', 0);
+  updateSkinLabels();
+});
 
 moveBtn.addEventListener('click', () => {
   if (!selectedDecal) return;

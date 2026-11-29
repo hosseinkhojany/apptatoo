@@ -1,0 +1,46 @@
+# DARVINA CHANGELOG
+
+هرتغییر باید اینجا ثبت شود. ترتیب: جدیدترین بالا.
+
+---
+
+## 2026-11-29 — DeepSeek Harness — فاز اجرای T01–T08 (گام ۱-۱۰)
+
+### Baseline قبل از شروع
+- Git در پوشه نبود؛ `git init` شد و commit اولیه `595adb3` (مهاجرت baseline) گرفته شد.
+
+### فایل‌های تغییر‌یافته
+
+| فایل | تغییر | دلیل |
+|---|---|---|
+| src/main.js | timeout بارگذاری مدل (Promise.race با ۲۵s) + پیام زمان/خطا در fallback مانکن | T01: شبکه کند نباید بی‌نهایت صبر کند |
+| src/main.js | try/catch ساخت WebGLRenderer + dispatch `app:model-error` | T01: بدون WebGL، دکمه همیشه‌غیرفعال نماند و پیام ببیند |
+| src/gallery.js | state مدل (failed/delayed) + listener `app:model-error` + تایمر ۳۰s تأخیر + دکمه تلاش دوباره + متن‌های جدید دکمه اعمال | T01: retry + بازخورد روشن |
+| index.html | دکمه `#model-retry-btn` + استایل آن | T01 |
+| src/gallery.js | fallback به پک همراه وقتی کاتالوگ/آپلود خالی (فقط دسته‌ی انتخاب‌نشده) + پیام صادقانه | T02: نمایش پیش‌فرض همیشه |
+| src/gallery.js | `normalizeFaText` (ی/ي، ک/ك، نیم‌فاصله، همزه) + `FA_KEYWORDS` + `matchBundled` | T03: «گرگ»→wolf، «قطب‌نما»→compass، «رز»→rose |
+| src/gallery.js | آپلود چندفایلی (max 8، حداکثر ۱۵MB، فقط تصویر)، نگه‌داشتن نسخه اصلی (origSrc)، دکمه toggle نسخه روی کارت | T04: مقایسه اصلی/پردازش‌شده + چندفایلی + اعتبارسنجی |
+| index.html | `multiple` روی input آپلود + استایل `.ver-toggle` و position کارت | T04 |
+| src/main.js | `scheduleDecalRebuild` با requestAnimationFrame (throttle بازسازی ژئودزیک هنگام درگ اسلایدر) | T06: کاهش کار سنگین هر رویداد |
+| src/main.js | سایه 1024 روی موبایل/لمسی (lowSpecDevice) | T06: VRAM و زمان فریم موبایل |
+| index.html | دکمه `#skin-reset-btn` در بخش پوست | T07: بازنشانی بدون لمس تتو/دوربین |
+| src/main.js | listener بازنشانی پوست (85/55/48 + SKIN_DEFAULTS معادل) | T07 |
+| uploads-image.php | `CURLOPT_SSL_VERIFYPEER=true`, `CURLOPT_SSL_VERIFYHOST=2` | امنیت: پروکسی در برابر MITM |
+| uploads-image.php | `X-Content-Type-Options: nosniff` + `Content-Security-Policy: sandbox` برای SVG | امنیت: کاهش XSS ذخیره‌شده/مسمومیت نوع |
+| src/openverse.js | حذف فایل | کد مرده (با تأیید کاربر) |
+
+### تست
+- لینت JS (node --check, ESM): PASS برای gallery.js و main.js و tattoo-source.js.
+- PHP lint: NOT RUN (php CLI در این دستگاه موجود نیست).
+- تست اجرایی مرورگر/سرو محلی: NOT RUN (در محیط بعدی انجام می‌شود).
+
+### نتایج
+- همه تغییرات syntax سالم. هیچ تغییر ساختار فایل/دیتابیس/پیکربندی هاست انجام نشد.
+
+---
+
+## قوانین ثبت
+- تاریخ: محلی (Asia/Tehran).
+- عامل: نام agentی که تغییر را انجام داد.
+- فایل‌ها + تغییر + دلیل + تست + نتیجه.
+- Never overwrite another agent's documented work بدون مرور.

@@ -122,6 +122,22 @@ function makeCard(item) {
   card.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
   });
+
+  // عکس‌های آپلودی دو نسخه دارند: «اصلی» و «بدون پس‌زمینه». دکمه‌ی کوچک روی کارت
+  // بین این دو جابه‌جا می‌شود تا کاربر انتخاب کند کدام نسخه به مرحله‌ی بعد برود.
+  if (item.origSrc) {
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    const setLabel = () => { toggle.textContent = item.usingOriginal ? 'نشان دادن پردازش‌شده' : 'نشان دادن نسخه اصلی'; };
+    toggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      item.usingOriginal = !item.usingOriginal;
+      img.src = item.usingOriginal ? item.origSrc : item.src;
+      setLabel();
+    });
+    setLabel();
+    card.appendChild(toggle);
+  }
   return card;
 }
 
@@ -142,12 +158,52 @@ function bundledItems() {
   return getItems().filter((item) => item.id.startsWith('local:'));
 }
 
+// نرمال‌سازی متون فارسی برای جست‌وجوی مطمئن‌تر (ی/ي، ک/ك، نیم‌فاصله، همزه)
+function normalizeFaText(s) {
+  return String(s)
+    .replace(/\u200c/g, ' ')
+    .replace(/[يى]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .toLowerCase()
+    .trim();
+}
+
+// کلیدواژه‌های فارسی طرح‌های همراه اپ؛ «گرگ» باید wolf را پیدا کند.
+// کلیدها پس از نرمال‌سازی (نیم‌فاصله→فاصله) مقایسه می‌شوند.
+const FA_KEYWORDS = {
+  'گرگ': ['wolf'],
+  'قطب نما': ['compass'],
+  'رز': ['rose'],
+  'گل رز': ['rose'],
+  'کوی': ['koi'],
+  'کپور': ['koi'],
+  'پرستو': ['swallow'],
+  'خنجر': ['dagger-rose', 'dagger'],
+  'رز و خنجر': ['dagger-rose'],
+  'قبیله ای': ['tribal'],
+  'جمجمه': ['skull'],
+  'اسکلت': ['skull'],
+  'مار': ['snake'],
+  'ماندالا': ['mandala'],
+  'لنگر': ['anchor'],
+  'پروانه': ['butterfly'],
+};
+
+function matchBundled(item, q) {
+  const label = item.label.toLowerCase();
+  if (label.includes(q)) return true;
+  const keys = FA_KEYWORDS[q] || [];
+  return keys.some((w) => label.includes(w));
+}
+
 function renderBundled() {
   clearGrid();
-  const q = currentText.toLowerCase();
-  const items = bundledItems().filter((item) => !q || item.label.toLowerCase().includes(q));
+  const q = normalizeFaText(currentText);
+  const items = bundledItems().filter((item) => !q || matchBundled(item, q));
   for (const item of items) gridEl.appendChild(makeCard(item));
-  setMessage(items.length ? '' : 'طرح همراهی پیدا نشد.');
+  setMessage(items.length ? '' : q ? 'طرحی مطابق «' + currentText + '» همراه اپ پیدا نشد.' : 'طرح همراهی پیدا نشد.');
 }
 
 function clipartSrc(filename) {
@@ -216,6 +272,12 @@ async function loadCatalog(reset) {
       // طرح‌های پوشه‌ی uploads همیشه کنار آن‌ها نمایش داده می‌شوند تا گالری پر باشد.
       const shown = new Set(rows.filter((r) => r && r.filename).map((r) => r.filename));
       if (token === catalogToken) await appendUploads(reset, shown);
+      // وقتی دسته‌ای انتخاب نشده و هیچ طرح آنلاین/آپلودی نمانده، پک همراه اپ می‌آید؛
+      // این کار انتخابِ عمدیِ دسته را بازنویسی نمی‌کند (فقط دسته‌ی «انتخاب نشده»).
+      if (!currentText && !currentCategory && gridEl.querySelectorAll('.g-card').length === 0) {
+        renderBundled();
+        setMessage('طرح آنلاین/آپلودی پیدا نشد؛ طرح‌های همراه اپ نمایش داده شدند.');
+      }
     } else if (gridEl.querySelectorAll('.g-card').length === 0) {
       setMessage('هیچ طرحی یافت نشد.');
     } else {
@@ -227,6 +289,10 @@ async function loadCatalog(reset) {
     if (reset) clearGrid();
     // اگر API در دسترس نبود هم از پوشه‌ی uploads استفاده می‌کنیم
     await appendUploads(reset, null);
+    if (!currentText && !currentCategory && gridEl.querySelectorAll('.g-card').length === 0) {
+      renderBundled();
+      setMessage('منبع طرح آنلاین در دسترس نبود؛ طرح‌های همراه اپ نمایش داده شدند.');
+    }
   }
 }
 
@@ -419,28 +485,56 @@ searchInput.addEventListener('keydown', (e) => {
 });
 
 uploadInput.addEventListener('change', async () => {
-  const file = uploadInput.files && uploadInput.files[0];
-  if (!file) return;
-  setMessage('در حال آماده‌سازی عکس…');
-  try {
-    const dataUrl = await fileToDataURL(file);
-    const prepared = await prepareTattooImage(dataUrl);
-    const item = addItem({
-      id: 'upload:' + file.name + ':' + file.size + ':' + file.lastModified,
-      src: prepared.src,
-      label: file.name,
-      origin: 'upload',
-      opaqueRatio: prepared.opaqueRatio,
-    });
-    setMessage('');
-    showTab('upload');
-    const card = gridEl.querySelector('.g-card');
-    selectItem(item, card);
-  } catch (err) {
-    setMessage('این فایل خوانده نشد: ' + err.message);
-  } finally {
-    uploadInput.value = '';
+  const files = Array.from(uploadInput.files || []);
+  if (files.length === 0) return;
+  uploadInput.value = '';
+
+  const MAX_UPLOADS = 8;
+  const MAX_BYTES = 15 * 1024 * 1024; // ۱۵ مگابایت
+
+  const unsupported = files.find((f) => !f.type.startsWith('image/'));
+  if (unsupported) {
+    setMessage('«' + unsupported.name + '» فایل تصویر نیست.');
+    return;
   }
+  const oversized = files.find((f) => f.size > MAX_BYTES);
+  if (oversized) {
+    setMessage('حجم «' + oversized.name + '» بیشتر از ۱۵ مگابایت است؛ عکس سبک‌تری انتخاب کنید.');
+    return;
+  }
+  if (files.length > MAX_UPLOADS) {
+    setMessage('حداکثر ' + MAX_UPLOADS + ' عکس می‌توانید انتخاب کنید.');
+    return;
+  }
+
+  setMessage('در حال آماده‌سازی عکس‌ها…');
+  let added = 0;
+  let first = null;
+  for (const file of files) {
+    try {
+      const dataUrl = await fileToDataURL(file);
+      // نسخه‌ی اصلی هم نگه داشته می‌شود تا کاربر بتواند میان «اصلی» و «بدون پس‌زمینه» انتخاب کند
+      const prepared = await prepareTattooImage(dataUrl);
+      const item = addItem({
+        id: 'upload:' + file.name + ':' + file.size + ':' + file.lastModified,
+        src: prepared.src,
+        origSrc: dataUrl,
+        label: file.name,
+        origin: 'upload',
+        opaqueRatio: prepared.opaqueRatio,
+      });
+      if (item) {
+        added++;
+        if (!first) first = item;
+      }
+    } catch {
+      // یک فایل خراب بقیه را متوقف نمی‌کند
+    }
+  }
+  setMessage(added ? '' : 'هیچ‌کدام از عکس‌ها آماده نشد.');
+  showTab('upload');
+  const card = gridEl.querySelector('.g-card');
+  if (card && first) selectItem(first, card);
 });
 
 const PHOTO_OPAQUE_RATIO = 0.45;
