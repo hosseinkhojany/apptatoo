@@ -1,0 +1,465 @@
+// صفحه اول: گالری انتخاب طرح تتو (موبایل‌محور).
+// تب تتو فقط زیردسته‌های سیاه و سفید (گروه تتو) را نشان می‌دهد.
+// تب طرح‌های رنگی قفل است مگر اینکه در صفحه تنظیمات پنل تتو باز شود.
+// عکس گالری گوشی تب جداست. بعد از انتخاب و زدن دکمه، ادیتور سه‌بعدی از بلور بیرون می‌آید.
+//
+// ارتباط با main.js فقط از راه رویداد است تا این ماژول به Three.js وابسته نشود:
+//   → 'tattoo:apply'  (این ماژول می‌فرستد)  detail: { item }
+//   ← 'app:model-ready' (main.js می‌فرستد)
+
+import { loadLocalPack, getItems, addItem, subscribe } from './tattoo-library.js?v=5';
+import { prepareTattooImage, fileToDataURL } from './tattoo-source.js';
+import { uploadUrl } from './uploads-config.js?v=2';
+
+const screenGallery = document.getElementById('screen-gallery');
+const screenEditor = document.getElementById('screen-editor');
+const gridEl = document.getElementById('gallery-grid');
+const msgEl = document.getElementById('gallery-msg');
+const uploadZone = document.getElementById('upload-zone');
+const uploadInput = document.getElementById('upload-input');
+const applyBtn = document.getElementById('apply-btn');
+const backBtn = document.getElementById('back-to-gallery');
+const panel = document.getElementById('panel');
+const panelHandle = document.getElementById('panel-handle');
+const searchRow = document.getElementById('search-row');
+const categorySelect = document.getElementById('search-category');
+const searchInput = document.getElementById('search-input');
+const searchBtn = document.getElementById('search-btn');
+
+const BUNDLED = '__bundled__';
+const TATTOO_GROUP = 'تتو';
+
+let activeTab = 'tattoo';
+let colorLocked = true;
+let categoryData = null;
+let selected = null;
+let modelReady = Boolean(window.__modelReady);
+let currentCategory = '';
+let currentText = '';
+let catalogPage = 1;
+let catalogToken = 0;
+
+window.addEventListener('app:model-ready', () => {
+  modelReady = true;
+  updateApplyBtn();
+});
+
+function updateApplyBtn() {
+  if (!selected) {
+    applyBtn.disabled = true;
+    applyBtn.textContent = 'ابتدا یک طرح انتخاب کنید';
+    return;
+  }
+  if (!modelReady) {
+    applyBtn.disabled = true;
+    applyBtn.textContent = 'در حال آماده‌سازی مدل سه‌بعدی…';
+    return;
+  }
+  applyBtn.disabled = false;
+  applyBtn.textContent = 'اعمال روی مدل ›';
+}
+
+function setMessage(text) {
+  msgEl.hidden = !text;
+  msgEl.textContent = text || '';
+}
+
+function makeCard(item) {
+  const card = document.createElement('figure');
+  card.className = 'g-card' + (selected && selected.id === item.id ? ' selected' : '');
+  card.tabIndex = 0;
+  card.title = item.credit ? item.label + ' — ' + item.credit : item.label;
+
+  const img = document.createElement('img');
+  img.src = item.src;
+  img.alt = item.label;
+  img.loading = 'lazy';
+  img.addEventListener('error', () => card.remove());
+  card.appendChild(img);
+
+  if (item.credit) {
+    const cap = document.createElement('figcaption');
+    cap.textContent = item.credit;
+    card.appendChild(cap);
+  }
+
+  const pick = () => selectItem(item, card);
+  card.addEventListener('click', pick);
+  card.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+  });
+  return card;
+}
+
+function selectItem(item, card) {
+  selected = item;
+  gridEl.querySelectorAll('.g-card').forEach((el) => el.classList.remove('selected'));
+  if (card) card.classList.add('selected');
+  updateApplyBtn();
+}
+
+function clearGrid() {
+  gridEl.querySelectorAll('.g-card').forEach((el) => el.remove());
+  const oldMore = document.getElementById('gallery-more');
+  if (oldMore) oldMore.remove();
+}
+
+function bundledItems() {
+  return getItems().filter((item) => item.id.startsWith('local:'));
+}
+
+function renderBundled() {
+  clearGrid();
+  const q = currentText.toLowerCase();
+  const items = bundledItems().filter((item) => !q || item.label.toLowerCase().includes(q));
+  for (const item of items) gridEl.appendChild(makeCard(item));
+  setMessage(items.length ? '' : 'طرح همراهی پیدا نشد.');
+}
+
+function clipartSrc(filename) {
+  return uploadUrl(filename);
+}
+
+function clipartItem(row) {
+  const id = parseInt(row.id, 10);
+  const code = Number.isFinite(id) ? String(id + 1000) : '';
+  const title = String(row.title || '').trim();
+  return {
+    id: 'clipart:' + row.id,
+    src: clipartSrc(row.filename),
+    label: title || (code ? 'کد ' + code : 'طرح'),
+    origin: 'catalog',
+    credit: code ? 'کد ' + code : '',
+  };
+}
+
+function appendMore(totalPages) {
+  if (catalogPage >= totalPages) return;
+  const more = document.createElement('button');
+  more.id = 'gallery-more';
+  more.type = 'button';
+  more.textContent = 'نمایش طرح‌های بیشتر';
+  more.addEventListener('click', () => {
+    more.remove();
+    catalogPage += 1;
+    loadCatalog(false);
+  });
+  gridEl.appendChild(more);
+}
+
+async function loadCatalog(reset) {
+  if (reset) catalogToken += 1;
+  const token = catalogToken;
+  if (reset) {
+    catalogPage = 1;
+    clearGrid();
+    setMessage('در حال بارگزاری...');
+  }
+  try {
+    const body = new URLSearchParams();
+    body.set('category', currentCategory);
+    body.set('text', currentText);
+    body.set('page', String(catalogPage));
+    body.set('color_option', activeTab === 'color' ? 'color' : 'b&w');
+    const res = await fetch('/index.php/controller_api/cliparts_search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body,
+    });
+    const data = await res.json();
+    if (token !== catalogToken || (activeTab !== 'tattoo' && activeTab !== 'color') || currentCategory === BUNDLED) return;
+    const rows = Array.isArray(data.results) ? data.results : [];
+    if (reset) clearGrid();
+    const oldMore = document.getElementById('gallery-more');
+    if (oldMore) oldMore.remove();
+    for (const row of rows) {
+      if (!row || !row.filename) continue;
+      gridEl.appendChild(makeCard(clipartItem(row)));
+    }
+    const totalPages = Number(data.total_pages) || 0;
+    if (!currentText) {
+      // طرح‌های دیتابیس معمولاً خیلی کم‌اند (بیشتر زیردسته‌های تتو صفر هستند).
+      // طرح‌های پوشه‌ی uploads همیشه کنار آن‌ها نمایش داده می‌شوند تا گالری پر باشد.
+      const shown = new Set(rows.filter((r) => r && r.filename).map((r) => r.filename));
+      if (token === catalogToken) await appendUploads(reset, shown);
+    } else if (gridEl.querySelectorAll('.g-card').length === 0) {
+      setMessage('هیچ طرحی یافت نشد.');
+    } else {
+      setMessage('');
+      appendMore(totalPages);
+    }
+  } catch {
+    if (token !== catalogToken) return;
+    if (reset) clearGrid();
+    // اگر API در دسترس نبود هم از پوشه‌ی uploads استفاده می‌کنیم
+    await appendUploads(reset, null);
+  }
+}
+
+// ---------- طرح‌های پوشه‌ی uploads (منبع محلی/پروکسی) ----------
+const UPLOADS_PAGE_SIZE = 60;
+let uploadFilesCache = null;
+let uploadPage = 0;
+
+async function getUploadFiles() {
+  if (uploadFilesCache) return uploadFilesCache;
+  try {
+    const res = await fetch('uploads-list.php');
+    const list = res.ok ? await res.json() : [];
+    uploadFilesCache = Array.isArray(list) ? list : [];
+  } catch {
+    uploadFilesCache = [];
+  }
+  return uploadFilesCache;
+}
+
+/**
+ * یک صفحه از طرح‌های پوشه‌ی uploads را به شبکه اضافه می‌کند.
+ * @param {boolean} reset صفحه‌بندی از اول شروع شود
+ * @param {Set<string>|null} exclude نام فایل‌هایی که قبلاً نمایش داده شده‌اند
+ */
+async function appendUploads(reset, exclude) {
+  const files = await getUploadFiles();
+  if (reset) uploadPage = 0;
+
+  const list = exclude && exclude.size
+    ? files.filter((f) => !exclude.has(f))
+    : files;
+
+  if (!list.length) {
+    if (gridEl.querySelectorAll('.g-card').length === 0) setMessage('هیچ طرحی یافت نشد.');
+    return 0;
+  }
+
+  const oldMore = document.getElementById('gallery-more');
+  if (oldMore) oldMore.remove();
+
+  const start = uploadPage * UPLOADS_PAGE_SIZE;
+  const slice = list.slice(start, start + UPLOADS_PAGE_SIZE);
+  for (const file of slice) {
+    gridEl.appendChild(makeCard({
+      id: 'uploads:' + file,
+      src: uploadUrl(file),
+      label: String(file).split('/').pop().replace(/\.[^.]+$/, ''),
+      origin: 'local',
+    }));
+  }
+  uploadPage += 1;
+
+  const remaining = list.length - uploadPage * UPLOADS_PAGE_SIZE;
+  if (remaining > 0) {
+    const more = document.createElement('button');
+    more.id = 'gallery-more';
+    more.type = 'button';
+    more.textContent = 'نمایش طرح‌های بیشتر (' + remaining + ')';
+    more.addEventListener('click', () => appendUploads(false, exclude));
+    gridEl.appendChild(more);
+  }
+  setMessage('');
+  return slice.length;
+}
+
+function showReady() {
+  if (currentCategory === BUNDLED) renderBundled();
+  else loadCatalog(true);
+}
+
+function isTattooGroup(group) {
+  return !!(group && (group.bw === true || group.title === TATTOO_GROUP));
+}
+
+function fillCategories() {
+  const tattooMode = activeTab !== 'color';
+  const data = categoryData;
+  categorySelect.replaceChildren();
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'دسته‌بندی را انتخاب کنید';
+  categorySelect.appendChild(placeholder);
+  if (tattooMode) {
+    const bundled = document.createElement('option');
+    bundled.value = BUNDLED;
+    bundled.textContent = 'طرح‌های همراه اپ';
+    categorySelect.appendChild(bundled);
+  }
+  const uncategorized = Number(data && data.uncategorized) || 0;
+  if (!tattooMode && uncategorized > 0) {
+    const opt = document.createElement('option');
+    opt.value = '__none__';
+    opt.textContent = 'بدون زیر‌دسته (' + uncategorized + ')';
+    categorySelect.appendChild(opt);
+  }
+  const groups = (data && Array.isArray(data.groups)) ? data.groups : [];
+  for (const group of groups) {
+    if (isTattooGroup(group) !== tattooMode) continue;
+    const box = document.createElement('optgroup');
+    box.label = group.title || '';
+    for (const tag of group.tags || []) {
+      const opt = document.createElement('option');
+      opt.value = tag.title;
+      opt.textContent = tag.title + ' (' + (Number(tag.count) || 0) + ')';
+      box.appendChild(opt);
+    }
+    categorySelect.appendChild(box);
+  }
+  const values = Array.from(categorySelect.options).map((opt) => opt.value);
+  if (!values.includes(currentCategory)) currentCategory = '';
+  categorySelect.value = currentCategory;
+}
+
+async function loadCategories() {
+  try {
+    const res = await fetch('/index.php/controller_api/clipart_categories');
+    categoryData = await res.json();
+    fillCategories();
+  } catch {
+    categoryData = null;
+  }
+}
+
+function applyLockState() {
+  const btn = document.querySelector('.tab[data-tab="color"]');
+  if (!btn) return;
+  btn.classList.toggle('locked', colorLocked);
+  btn.setAttribute('aria-disabled', colorLocked ? 'true' : 'false');
+  const lock = btn.querySelector('.lock');
+  if (lock) lock.hidden = !colorLocked;
+}
+
+async function loadPanelLock() {
+  try {
+    const res = await fetch('/index.php/controller_api/tattoo_panel', { cache: 'no-store' });
+    const data = await res.json();
+    colorLocked = !(data && (data.color_locked === false || data.color_locked === 0 || data.color_locked === '0'));
+  } catch {
+    colorLocked = true;
+  }
+  applyLockState();
+}
+
+function showTab(tab) {
+  if (tab === 'color' && colorLocked) {
+    setMessage('تب طرح‌های رنگی قفل است. این صفحه مخصوص طرح‌های تتو است و باز کردنش از صفحه تنظیمات پنل تتو انجام می‌شود.');
+    return;
+  }
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach((el) => el.classList.toggle('active', el.dataset.tab === tab));
+  uploadZone.hidden = tab !== 'upload';
+  searchRow.hidden = tab === 'upload';
+  setMessage('');
+  gridEl.scrollTop = 0;
+
+  if (tab === 'upload') {
+    clearGrid();
+    const mine = getItems().filter((i) => i.origin === 'upload');
+    for (const item of mine) gridEl.appendChild(makeCard(item));
+    if (mine.length === 0) setMessage('هنوز عکسی نفرستاده‌اید.');
+    return;
+  }
+  fillCategories();
+  showReady();
+}
+
+document.querySelectorAll('.tab').forEach((btn) => {
+  btn.addEventListener('click', () => showTab(btn.dataset.tab));
+});
+
+categorySelect.addEventListener('change', () => {
+  currentCategory = categorySelect.value || '';
+  currentText = searchInput.value.trim();
+  if (activeTab === 'tattoo' || activeTab === 'color') showReady();
+});
+
+function runSearch() {
+  currentCategory = categorySelect.value || '';
+  currentText = searchInput.value.trim();
+  if (activeTab === 'tattoo' || activeTab === 'color') showReady();
+}
+
+searchBtn.addEventListener('click', runSearch);
+searchInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    runSearch();
+  }
+});
+
+uploadInput.addEventListener('change', async () => {
+  const file = uploadInput.files && uploadInput.files[0];
+  if (!file) return;
+  setMessage('در حال آماده‌سازی عکس…');
+  try {
+    const dataUrl = await fileToDataURL(file);
+    const prepared = await prepareTattooImage(dataUrl);
+    const item = addItem({
+      id: 'upload:' + file.name + ':' + file.size + ':' + file.lastModified,
+      src: prepared.src,
+      label: file.name,
+      origin: 'upload',
+      opaqueRatio: prepared.opaqueRatio,
+    });
+    setMessage('');
+    showTab('upload');
+    const card = gridEl.querySelector('.g-card');
+    selectItem(item, card);
+  } catch (err) {
+    setMessage('این فایل خوانده نشد: ' + err.message);
+  } finally {
+    uploadInput.value = '';
+  }
+});
+
+const PHOTO_OPAQUE_RATIO = 0.45;
+
+function enterEditor(item, warning) {
+  screenGallery.classList.add('hidden');
+  screenEditor.classList.add('revealed');
+  window.dispatchEvent(new CustomEvent('tattoo:apply', { detail: { item, warning } }));
+}
+
+function openGallery() {
+  screenEditor.classList.remove('revealed');
+  screenGallery.classList.remove('hidden');
+  setPanelOpen(false);
+}
+
+applyBtn.addEventListener('click', async () => {
+  if (!selected || !modelReady) return;
+  const item = selected;
+  applyBtn.disabled = true;
+  applyBtn.textContent = 'در حال آماده‌سازی طرح…';
+  let warning = '';
+  try {
+    if (!item.src.startsWith('data:') && !/\.svg($|\?)/i.test(item.src)) {
+      const prepared = await prepareTattooImage(item.src);
+      item.src = prepared.src;
+      item.opaqueRatio = prepared.opaqueRatio;
+    }
+    if (item.opaqueRatio > PHOTO_OPAQUE_RATIO) {
+      warning = 'این عکس طرح تخت نیست (عکس صحنه است)، پس روی بدن لکه‌ای دیده می‌شود. شفافیت را کم کنید یا طرح دیگری بردارید.';
+    }
+  } catch {
+    // اگر پردازش شکست بخورد، همان عکس خام استفاده می‌شود
+  }
+  if (item.origin === 'catalog') addItem(item);
+  updateApplyBtn();
+  enterEditor(item, warning);
+});
+
+backBtn.addEventListener('click', openGallery);
+
+function setPanelOpen(open) {
+  panel.classList.toggle('open', open);
+  screenEditor.classList.toggle('panel-open', open);
+}
+
+panelHandle.addEventListener('click', () => setPanelOpen(!panel.classList.contains('open')));
+
+subscribe(() => {
+  if (activeTab === 'tattoo' && currentCategory === BUNDLED) renderBundled();
+});
+
+await loadLocalPack();
+await Promise.all([loadCategories(), loadPanelLock()]);
+showTab('tattoo');
+updateApplyBtn();

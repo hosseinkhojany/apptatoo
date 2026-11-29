@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1" />
+  <meta name="theme-color" content="#20232a" />
+  <title>پیش‌نمایش تتو روی مدل سه‌بعدی</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: Tahoma, "Segoe UI", sans-serif;
+      background: #20232a;
+      color: #e8e9ec;
+      overscroll-behavior: none;
+    }
+    button { font-family: inherit; }
+
+    /* ==================== صفحه دوم: ادیتور سه‌بعدی ==================== */
+    /* همیشه در چیدمان هست (تا canvas اندازه‌ی درست بگیرد) ولی تا لحظه‌ی ورود
+       بلور و محو است و کلیک نمی‌گیرد. */
+    #screen-editor {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      opacity: 0;
+      filter: blur(26px);
+      transform: scale(1.06);
+      pointer-events: none;
+      transition: opacity 620ms ease, filter 620ms ease, transform 620ms ease;
+    }
+    #screen-editor.revealed {
+      opacity: 1;
+      filter: blur(0);
+      transform: none;
+      pointer-events: auto;
+    }
+
+    /* پنل کناری (دسکتاپ) */
+    #panel {
+      width: 300px;
+      min-width: 300px;
+      height: 100%;
+      overflow-y: auto;
+      background: #262a33;
+      border-left: 1px solid #343945;
+      padding: 14px;
+      -webkit-overflow-scrolling: touch;
+    }
+    #panel h2 {
+      font-size: 14px;
+      font-weight: bold;
+      color: #aab0bd;
+      margin: 14px 0 8px;
+    }
+    #panel h2:first-child { margin-top: 0; }
+    #panel-handle { display: none; }
+
+    #back-to-gallery {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: #3d4d75;
+      color: #dfe6ff;
+      font-size: 14px;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+    #back-to-gallery:hover { background: #4a5d8c; }
+
+    #tattoo-list {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .tattoo-item {
+      aspect-ratio: 1;
+      border: 2px solid transparent;
+      border-radius: 8px;
+      background: #ffffff;
+      cursor: pointer;
+      padding: 4px;
+      transition: border-color 0.15s;
+    }
+    .tattoo-item img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .tattoo-item:hover { border-color: #5b7fd4; }
+    .tattoo-item.selected { border-color: #7ea2ff; }
+
+    #placed-list { display: flex; flex-direction: column; gap: 6px; }
+    .placed-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 2px solid #343945;
+      border-radius: 8px;
+      background: #2d323d;
+      color: #e8e9ec;
+      cursor: pointer;
+      padding: 6px 8px;
+      font-size: 13px;
+      text-align: right;
+    }
+    .placed-item img {
+      width: 34px; height: 34px;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 6px;
+      padding: 2px;
+    }
+    .placed-item.selected { border-color: #7ea2ff; }
+    #placed-empty { font-size: 12px; color: #7c8494; }
+
+    #animation-list, #ink-preset-list { display: flex; flex-direction: column; gap: 6px; }
+    .anim-item, .ink-item {
+      border: 2px solid #343945;
+      border-radius: 8px;
+      background: #2d323d;
+      color: #e8e9ec;
+      cursor: pointer;
+      padding: 8px 10px;
+      font-size: 13px;
+      text-align: right;
+    }
+    .anim-item:hover, .ink-item:hover { border-color: #5b7fd4; }
+    .anim-item.selected, .ink-item.selected { border-color: #7ea2ff; }
+
+    #editor { margin-top: 6px; }
+    .slider-row { margin-bottom: 12px; }
+    .slider-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .slider-row input[type="range"] { width: 100%; accent-color: #7ea2ff; height: 26px; }
+    .btn-row { display: flex; gap: 8px; margin-top: 4px; }
+    .btn-row button {
+      flex: 1;
+      padding: 10px 0;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    #move-btn { background: #3d4d75; color: #dfe6ff; }
+    #move-btn:hover { background: #4a5d8c; }
+    #delete-btn { background: #6e3535; color: #ffd9d9; }
+    #delete-btn:hover { background: #844141; }
+
+    /* نمای سه‌بعدی */
+    #viewport { flex: 1; position: relative; min-width: 0; touch-action: none; }
+    #viewport canvas { display: block; }
+    .overlay {
+      position: absolute;
+      right: 12px;
+      background: rgba(20, 22, 28, 0.75);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      pointer-events: none;
+    }
+    #hint { top: 12px; left: 12px; }
+    #model-status { bottom: 12px; font-size: 11px; color: #9aa1af; }
+
+    /* نوار ناوبری نما — روی خود ویوپورت، چون موقع چرخاندن مدل شیت پایینی بسته است */
+    /* وسط پایین: گوشه‌ی راست‌پایین جای «وضعیت مدل» است و گوشه‌ی بالا جای راهنما */
+    #view-tools {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: min(70%, 460px);
+      transition: opacity 200ms ease;
+    }
+    .vt-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .vt-btn {
+      border: 1px solid #3d4553;
+      border-radius: 7px;
+      background: rgba(20, 22, 28, 0.78);
+      color: #d5d9e2;
+      font-size: 12px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    .vt-btn:hover { border-color: #5b7fd4; color: #fff; }
+    .vt-primary { background: rgba(61, 77, 117, 0.85); color: #dfe6ff; }
+
+    /* ==================== صفحه اول: گالری تتو ==================== */
+    #screen-gallery {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      background: #1b1e25;
+      padding: max(14px, env(safe-area-inset-top)) 14px 0;
+      transition: opacity 420ms ease, transform 420ms ease;
+    }
+    #screen-gallery.hidden {
+      opacity: 0;
+      transform: scale(0.96);
+      pointer-events: none;
+    }
+
+    #gallery-head h1 { font-size: 19px; margin-bottom: 4px; }
+    #gallery-head p { font-size: 12px; color: #8f97a6; margin-bottom: 12px; }
+
+    #tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab {
+      flex: 1;
+      padding: 10px 4px;
+      border: 1px solid #343945;
+      border-radius: 10px;
+      background: #262a33;
+      color: #c3c9d6;
+      font-size: 12px;
+      line-height: 1.35;
+      cursor: pointer;
+    }
+    .tab.active { background: #3d4d75; border-color: #5b7fd4; color: #fff; }
+    .tab.locked { opacity: 0.62; }
+
+    #search-row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    #search-row[hidden] { display: none; }
+    #search-tools { display: flex; gap: 8px; }
+    #search-category {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #343945;
+      border-radius: 10px;
+      background: #262a33;
+      color: #e8e9ec;
+      font-family: inherit;
+      font-size: 14px;
+    }
+    #search-input {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid #343945;
+      border-radius: 10px;
+      background: #262a33;
+      color: #e8e9ec;
+      font-family: inherit;
+      font-size: 14px;
+    }
+    #search-btn {
+      padding: 0 16px;
+      border: none;
+      border-radius: 10px;
+      background: #5b7fd4;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    #chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
+    #chips[hidden] { display: none; }
+    #chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      border: 1px solid #343945;
+      border-radius: 999px;
+      background: #262a33;
+      color: #c3c9d6;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chip:active { background: #3d4d75; }
+
+    #gallery-grid {
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+      gap: 10px;
+      align-content: start;
+      padding-bottom: 96px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .g-card {
+      border: 2px solid transparent;
+      border-radius: 12px;
+      background: #fff;
+      padding: 6px;
+      cursor: pointer;
+      overflow: hidden;
+      aspect-ratio: 1;
+      min-width: 0;
+      min-height: 100px;
+    }
+    .g-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #fff;
+      display: block;
+    }
+    #gallery-more {
+      grid-column: 1 / -1;
+      padding: 12px;
+      border: 1px solid #343945;
+      border-radius: 10px;
+      background: #262a33;
+      color: #dfe6ff;
+      font-family: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .g-card figcaption {
+      font-size: 9px;
+      color: #6b7280;
+      background: #f1f2f5;
+      padding: 3px 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      direction: ltr;
+      text-align: left;
+    }
+    .g-card.selected { border-color: #7ea2ff; box-shadow: 0 0 0 3px rgba(126, 162, 255, 0.25); }
+
+    #gallery-msg {
+      grid-column: 1 / -1;
+      padding: 26px 8px;
+      text-align: center;
+      font-size: 13px;
+      color: #8f97a6;
+      line-height: 1.8;
+    }
+    #gallery-msg[hidden] { display: none; }
+
+    #upload-zone { grid-column: 1 / -1; }
+    #upload-zone[hidden] { display: none; }
+    #upload-label {
+      display: block;
+      border: 2px dashed #3d4553;
+      border-radius: 12px;
+      padding: 28px 14px;
+      text-align: center;
+      font-size: 14px;
+      color: #aab0bd;
+      cursor: pointer;
+    }
+    #upload-label small { display: block; margin-top: 6px; font-size: 11px; color: #7c8494; }
+    #upload-input { display: none; }
+
+    #gallery-foot {
+      position: absolute;
+      inset-inline: 0;
+      bottom: 0;
+      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+      background: linear-gradient(to top, #1b1e25 68%, rgba(27, 30, 37, 0));
+    }
+    #apply-btn {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 14px;
+      background: #5b7fd4;
+      color: #fff;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    #apply-btn:disabled { opacity: 0.4; cursor: default; }
+
+    /* ==================== موبایل: پنل به‌صورت شیت پایین ==================== */
+    @media (max-width: 860px) {
+      #screen-editor { flex-direction: column; }
+      #viewport { flex: 1; }
+      #panel {
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        width: 100%;
+        min-width: 0;
+        height: 62vh;
+        border-left: none;
+        border-top: 1px solid #343945;
+        border-radius: 18px 18px 0 0;
+        padding: 0 14px calc(16px + env(safe-area-inset-bottom));
+        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+        transform: translateY(calc(100% - 54px));
+        transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+      }
+      #panel.open { transform: translateY(0); }
+      #panel-handle {
+        display: block;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        width: 100%;
+        padding: 12px 0 10px;
+        border: none;
+        background: #262a33;
+        border-radius: 18px 18px 0 0;
+        color: #aab0bd;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      #panel-handle::before {
+        content: '';
+        display: block;
+        width: 42px;
+        height: 4px;
+        margin: 0 auto 8px;
+        border-radius: 2px;
+        background: #4a5160;
+      }
+      #tattoo-list { grid-template-columns: repeat(4, 1fr); }
+      #hint { font-size: 12px; padding: 7px 10px; }
+      #model-status { display: none; }
+      /* بالای دستگیره‌ی شیت (۵۴ پیکسل) بنشیند */
+      #view-tools {
+        bottom: calc(66px + env(safe-area-inset-bottom));
+        max-width: calc(100% - 24px);
+      }
+      .vt-row { gap: 5px; }
+      .vt-btn { font-size: 11px; padding: 6px 9px; }
+      /* شیت باز است و کل پایین صفحه را گرفته؛ نوار زیرش پنهان می‌ماند */
+      #screen-editor.panel-open #view-tools { opacity: 0; pointer-events: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- ---------- صفحه دوم: ادیتور سه‌بعدی (زیر گالری، بلور) ---------- -->
+  <div id="screen-editor">
+    <main id="viewport">
+      <div id="hint" class="overlay">یک طرح تتو را از لیست انتخاب کنید</div>
+      <div id="model-status" class="overlay"></div>
+      <div id="view-tools">
+        <div class="vt-row" id="view-dir-list"></div>
+        <div class="vt-row" id="view-region-list"></div>
+        <div class="vt-row" id="view-focus-row" style="display:none">
+          <button id="focus-reset-btn" type="button" class="vt-btn vt-primary"
+            title="بازگشت به نمای کامل بدن">بازنشانی تمرکز</button>
+        </div>
+      </div>
+    </main>
+
+    <aside id="panel">
+      <button id="panel-handle" type="button">تنظیمات</button>
+
+      <button id="back-to-gallery" type="button">‹ بازگشت به گالری طرح‌ها</button>
+
+      <h2>طرح‌های تتو</h2>
+      <div id="tattoo-list"></div>
+
+      <h2>تتوهای اعمال‌شده</h2>
+      <div id="placed-list"></div>
+      <div id="placed-empty">هنوز تتویی اعمال نشده است</div>
+
+      <div id="animation-section" hidden>
+        <h2>انیمیشن</h2>
+        <div id="animation-list"></div>
+      </div>
+
+      <div id="skin-section">
+        <h2>واقع‌گرایی پوست</h2>
+        <div class="slider-row">
+          <label>ریزبافت پوست <span id="skin-detail-val"></span></label>
+          <input type="range" id="skin-detail" min="0" max="150" step="1" value="85" />
+        </div>
+        <div class="slider-row">
+          <label>پخش زیرپوستی <span id="skin-sss-val"></span></label>
+          <input type="range" id="skin-sss" min="0" max="100" step="1" value="55" />
+        </div>
+        <div class="slider-row">
+          <label>براقی پوست <span id="skin-gloss-val"></span></label>
+          <input type="range" id="skin-gloss" min="0" max="100" step="1" value="48" />
+        </div>
+      </div>
+
+      <div id="editor" hidden>
+        <h2>تنظیمات تتوی انتخاب‌شده</h2>
+        <div class="slider-row">
+          <label>اندازه <span id="size-val"></span></label>
+          <input type="range" id="size" min="5" max="45" step="1" />
+        </div>
+        <div class="slider-row">
+          <label>چرخش <span id="rotation-val"></span></label>
+          <input type="range" id="rotation" min="0" max="360" step="1" />
+        </div>
+        <div class="slider-row">
+          <label>شفافیت <span id="opacity-val"></span></label>
+          <input type="range" id="opacity" min="20" max="100" step="1" />
+        </div>
+        <div class="slider-row">
+          <label>عمق جوهر <span id="ink-density-val"></span></label>
+          <input type="range" id="ink-density" min="30" max="100" step="1" />
+        </div>
+        <div class="slider-row">
+          <label>نرمی لبه <span id="ink-spread-val"></span></label>
+          <input type="range" id="ink-spread" min="0" max="100" step="1" />
+        </div>
+        <h2>نوع جوهر</h2>
+        <div id="ink-preset-list"></div>
+        <div class="btn-row">
+          <button id="move-btn">جابجایی</button>
+          <button id="delete-btn">حذف</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ---------- صفحه اول: گالری انتخاب طرح ---------- -->
+  <div id="screen-gallery">
+    <header id="gallery-head">
+      <h1>طرح تتو را انتخاب کنید</h1>
+      <p>تب تتو طرح‌های سیاه و سفید است. تب طرح‌های رنگی قفل است، مگر اینکه از صفحه تنظیمات پنل تتو باز شود. می‌توانید عکس خودتان را هم بفرستید.</p>
+      <div id="tabs">
+        <button class="tab active" data-tab="tattoo" type="button">تتو (طرح‌های سیاه و سفید)</button>
+        <button class="tab locked" data-tab="color" type="button" aria-disabled="true">طرح‌های رنگی <span class="lock" aria-hidden="true">🔒</span></button>
+        <button class="tab" data-tab="upload" type="button">عکس من</button>
+      </div>
+    </header>
+
+    <div id="search-row">
+      <select id="search-category" aria-label="دسته‌بندی را انتخاب کنید">
+        <option value="">دسته‌بندی را انتخاب کنید</option>
+        <option value="__bundled__">طرح‌های همراه اپ</option>
+      </select>
+      <div id="search-tools">
+        <input id="search-input" type="search" placeholder="کلمه کلیدی" enterkeyhint="search" />
+        <button id="search-btn" type="button">جست‌وجو</button>
+      </div>
+    </div>
+
+    <div id="gallery-grid">
+      <div id="upload-zone" hidden>
+        <label id="upload-label" for="upload-input">
+          عکس تتو را از گالری گوشی انتخاب کنید
+          <small>PNG یا JPG — پس‌زمینه‌ی سفید خودکار حذف می‌شود</small>
+        </label>
+        <input id="upload-input" type="file" accept="image/*" />
+      </div>
+      <p id="gallery-msg" hidden></p>
+    </div>
+
+    <footer id="gallery-foot">
+      <button id="apply-btn" type="button" disabled>ابتدا یک طرح انتخاب کنید</button>
+    </footer>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/addons/"
+      }
+    }
+  </script>
+  <script type="module" src="./src/gallery.js?v=9"></script>
+  <script type="module" src="./src/main.js?v=8"></script>
+</body>
+</html>
