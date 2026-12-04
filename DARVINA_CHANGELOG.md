@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-05 — DeepSeek Harness — استقرار روی هاست (darvina.ir) + اصلاح نسخهٔ db-catalog
+
+### استقرار (به درخواست کاربر: «نصب کن»)
+- FTP: `764087172.cloudylink.com` / `public_html/apptatoo`
+- بکاپ نسخهٔ قدیمی → `deploy-backups/apptatoo-old-2026-12-04` (rename سمت سرور)
+- آپلود ۷۹ فایل (api/admin/account/site/src/vendor/assets/schema) — ۰ خطا (یک retry برای api/designs.php)
+- راستی‌آزمایی: `https://darvina.ir/apptatoo/` نسخهٔ جدید را سرو میکند؛ `api/auth.php?action=csrf` → JSON سالم با توکن (PHP+session کار میکند)؛ `admin/` پنل جدید.
+
+### اصلاح همراه
+- src/db-catalog.js: import api-client `?v=1` → `?v=2` (در bump قبلی جا مانده بود) + آپلود مجدد روی سرور.
+
+### مانده
+- نصب دیتابیس با install.php (نیازمند ساخت DB در DirectAdmin توسط کاربر) + حذف install.php پس از نصب.
+- اگر کاربر با رفرش سخت/incognito هنوز نسخهٔ قدیمی گالری را دید: پاکسازی LiteSpeed Cache از پنل هاست.
+
+---
+
 ## 2026-12-04 (د) — DeepSeek Harness — درخواست کاربر: خطای «Cannot convert undefined or null to object»
 
 ### تشخیص (با کمک جعبه‌ی خطای جدید)

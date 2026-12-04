@@ -2,7 +2,7 @@
 // وقتی دیتابیس نصب و فعال باشد، گالری طرح‌ها و دسته‌بندی‌های مدیریت‌شده در پنل ادمین را
 // از این منبع می‌خواند و اگر در دسترس نبود، مسیر قبلی (ریموت + uploads + پک) برقرار می‌ماند.
 
-import { api } from './api-client.js?v=1';
+import { api } from './api-client.js?v=2';
 
 /**
  * @param {{category_id?:number, color_type?:string, q?:string, page?:number}} params
