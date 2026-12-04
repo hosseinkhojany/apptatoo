@@ -1,6 +1,6 @@
 // پنل ادمین — آمار و گزارش کامل
 import { api } from '../../src/api-client.js?v=2';
-import { el, faNum, fmtDate } from '../../src/web-utils.js?v=1';
+import { el, faNum, fmtDate } from '../../src/web-utils.js?v=2';
 
 const TYPE_FA = { booking: 'رزرو نوبت', consult: 'مشاوره', quote: 'استعلام قیمت' };
 const STATUS_FA = { new: 'جدید', in_progress: 'در حال بررسی', done: 'انجام‌شده', rejected: 'رد شده', canceled: 'لغو شده' };
@@ -23,8 +23,9 @@ export async function init(root) {
 
   const byStatusCard = el('div', { class: 'panel-card' }, el('h2', { text: 'درخواست‌ها بر اساس وضعیت' }));
   const byStatus = s.requests_by_status || {};
-  const maxR = Math.max(1, ...STATUS_FA.map((v, i) => { const k = ['new', 'in_progress', 'done', 'rejected', 'canceled'][i]; return byStatus[k] || 0; }));
-  for (const k of Object.keys(STATUS_FA)) {
+  const STATUS_KEYS = Object.keys(STATUS_FA);
+  const maxR = Math.max(1, ...STATUS_KEYS.map((k) => byStatus[k] || 0));
+  for (const k of STATUS_KEYS) {
     const c = byStatus[k] || 0;
     byStatusCard.appendChild(el('div', { class: 'bar-row' },
       el('div', { class: 'lbl' }, el('span', { text: STATUS_FA[k] }), el('span', { text: faNum(c) })),

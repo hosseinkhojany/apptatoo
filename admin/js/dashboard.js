@@ -1,6 +1,6 @@
 // پنل ادمین — داشبورد
 import { api } from '../../src/api-client.js?v=2';
-import { el, faNum, fmtDate } from '../../src/web-utils.js?v=1';
+import { el, faNum, fmtDate } from '../../src/web-utils.js?v=2';
 
 const STATUS_FA = { new: 'جدید', in_progress: 'در حال بررسی', done: 'انجام‌شده', rejected: 'رد شده', canceled: 'لغو شده' };
 const TYPE_FA = { booking: 'رزرو نوبت', consult: 'مشاوره', quote: 'استعلام قیمت' };

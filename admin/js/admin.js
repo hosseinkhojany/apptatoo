@@ -1,17 +1,17 @@
 // پنل ادمین — قاب، درگاه ورود و مسیریابی تب‌ها.
 import { api } from '../../src/api-client.js?v=2';
-import { el, toast } from '../../src/web-utils.js?v=1';
+import { el, toast } from '../../src/web-utils.js?v=2';
 
 const TABS = [
-  { id: 'dashboard', label: 'داشبورد', mod: () => import('./dashboard.js?v=1') },
-  { id: 'designs', label: 'طرح‌ها', mod: () => import('./designs.js?v=1') },
-  { id: 'categories', label: 'دسته‌بندی‌ها', mod: () => import('./categories.js?v=1') },
-  { id: 'settings', label: 'تنظیمات', mod: () => import('./settings.js?v=1') },
-  { id: 'users', label: 'کاربران', mod: () => import('./users.js?v=1') },
-  { id: 'requests', label: 'درخواست‌ها', mod: () => import('./requests.js?v=1') },
-  { id: 'content', label: 'محتوا', mod: () => import('./content.js?v=1') },
-  { id: 'stats', label: 'آمار', mod: () => import('./stats.js?v=1') },
-  { id: 'backup', label: 'پشتیبان‌گیری', mod: () => import('./backup.js?v=1') },
+  { id: 'dashboard', label: 'داشبورد', mod: () => import('./dashboard.js?v=2') },
+  { id: 'designs', label: 'طرح‌ها', mod: () => import('./designs.js?v=2') },
+  { id: 'categories', label: 'دسته‌بندی‌ها', mod: () => import('./categories.js?v=2') },
+  { id: 'settings', label: 'تنظیمات', mod: () => import('./settings.js?v=2') },
+  { id: 'users', label: 'کاربران', mod: () => import('./users.js?v=2') },
+  { id: 'requests', label: 'درخواست‌ها', mod: () => import('./requests.js?v=2') },
+  { id: 'content', label: 'محتوا', mod: () => import('./content.js?v=2') },
+  { id: 'stats', label: 'آمار', mod: () => import('./stats.js?v=2') },
+  { id: 'backup', label: 'پشتیبان‌گیری', mod: () => import('./backup.js?v=2') },
 ];
 
 const gate = document.getElementById('gate');

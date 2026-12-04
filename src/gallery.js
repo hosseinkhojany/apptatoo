@@ -12,7 +12,7 @@ import { prepareTattooImage, fileToDataURL } from './tattoo-source.js';
 import { uploadUrl } from './uploads-config.js?v=2';
 import { api } from './api-client.js?v=2';
 import { fetchCatalog } from './db-catalog.js?v=1';
-import { toast } from './web-utils.js?v=1';
+import { toast } from './web-utils.js?v=2';
 
 const screenGallery = document.getElementById('screen-gallery');
 const screenEditor = document.getElementById('screen-editor');

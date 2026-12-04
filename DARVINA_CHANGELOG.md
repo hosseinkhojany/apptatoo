@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-04 (د) — DeepSeek Harness — درخواست کاربر: خطای «Cannot convert undefined or null to object»
+
+### تشخیص (با کمک جعبه‌ی خطای جدید)
+`el('tag', null, …)` در ماژول‌ها → `Object.entries(null)` → TypeError → `renderAuth` شکست می‌خورد → اسپلش می‌ماند. حلقه‌ی کامل: قاب جدید + شکار unhandledrejection → پیام دقیق خطا → ریشه‌یابی فوری.
+
+### اصلاح
+- **web-utils.js**: `el()` حالا `attrs` تهی/null را می‌پذیرد (`attrs || {}`) — همه‌ی `el('x', null, …)`های ماژول‌ها را درست می‌کند.
+- **admin/js/stats.js**: `STATUS_FA.map` (روی آبجکت!) به `STATUS_KEYS.map` اصلاح شد — تب آمار دیگر خطا نمی‌دهد.
+- نسخه‌ها طبق قاعده: web-utils → v2 در ۱۶ importer؛ ماژول‌های بخش‌ها → v2 در dynamic importهای admin.js/account.js؛ account.js/admin.js → v4؛ gallery.js → v15.
+
+### تست
+- `node --check` همه‌ی JS: **PASS**.
+- جست‌وجوی باقیمانده‌ی `?v=1`/الگوی خراب: پاک.
+
+---
+
 ## 2026-12-04 (ج) — DeepSeek Harness — درخواست کاربر: اسپلش «در حال بارگذاری» تمام نمیشود
 
 ### تشخیص

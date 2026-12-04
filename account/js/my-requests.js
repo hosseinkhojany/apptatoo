@@ -1,6 +1,6 @@
 // پنل کاربری — درخواست‌های من و ثبت درخواست جدید
 import { api } from '../../src/api-client.js?v=2';
-import { el, toast, toEnDigits, fmtDate } from '../../src/web-utils.js?v=1';
+import { el, toast, toEnDigits, fmtDate } from '../../src/web-utils.js?v=2';
 
 export async function init(root) {
   const formCard = el('div', { class: 'panel-card' },

@@ -1,6 +1,6 @@
 // پنل ادمین — محتوای سایت (تعرفه/نمونه‌کار/FAQ/تماس/درباره)
 import { api } from '../../src/api-client.js?v=2';
-import { el, toast } from '../../src/web-utils.js?v=1';
+import { el, toast } from '../../src/web-utils.js?v=2';
 
 const TYPES = [
   ['site', 'درباره‌ی استودیو'], ['price', 'تعرفه‌ها'], ['portfolio', 'نمونه‌کارها'],

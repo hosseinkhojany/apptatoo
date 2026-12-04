@@ -1,6 +1,6 @@
 // پنل ادمین — پشتیبان‌گیری (خروجی/بازیابی)
 import { api, apiUrl } from '../../src/api-client.js?v=2';
-import { el, toast, readTextFile } from '../../src/web-utils.js?v=1';
+import { el, toast, readTextFile } from '../../src/web-utils.js?v=2';
 
 export async function init(root) {
   const exportCard = el('div', { class: 'panel-card' },

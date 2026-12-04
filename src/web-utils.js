@@ -34,10 +34,10 @@ export function esc(s) {
   }[c]));
 }
 
-/** ساخت المان؛ attrs شامل class/text/html و رویدادهای on* . */
-export function el(tag, attrs = {}, ...children) {
+/** ساخت المان؛ attrs شامل class/text/html و رویدادهای on* (می‌تواند null باشد). */
+export function el(tag, attrs, ...children) {
   const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
+  for (const [k, v] of Object.entries(attrs || {})) {
     if (v === undefined || v === null) continue;
     if (k === 'class') n.className = v;
     else if (k === 'text') n.textContent = v;

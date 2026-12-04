@@ -1,6 +1,6 @@
 // پنل کاربری — علاقه‌مندی‌ها
 import { api } from '../../src/api-client.js?v=2';
-import { el, toast } from '../../src/web-utils.js?v=1';
+import { el, toast } from '../../src/web-utils.js?v=2';
 
 export async function init(root) {
   const card = el('div', { class: 'panel-card' }, el('h2', { text: 'علاقه‌مندی‌های من' }), el('div', { id: 'fav-list' }));

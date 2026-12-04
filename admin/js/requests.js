@@ -1,6 +1,6 @@
 // پنل ادمین — درخواست‌ها و رزرو نوبت
 import { api } from '../../src/api-client.js?v=2';
-import { el, toast, fmtDate } from '../../src/web-utils.js?v=1';
+import { el, toast, fmtDate } from '../../src/web-utils.js?v=2';
 
 const STATUSES = ['new', 'in_progress', 'done', 'rejected', 'canceled'];
 const STATUS_FA = { new: 'جدید', in_progress: 'در حال بررسی', done: 'انجام‌شده', rejected: 'رد شده', canceled: 'لغو شده' };

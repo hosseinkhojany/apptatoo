@@ -1,6 +1,6 @@
 // پنل ادمین — مدیریت کاربران/مشتریان
 import { api } from '../../src/api-client.js?v=2';
-import { el, toast, fmtDate } from '../../src/web-utils.js?v=1';
+import { el, toast, fmtDate } from '../../src/web-utils.js?v=2';
 
 export async function init(root) {
   let me;

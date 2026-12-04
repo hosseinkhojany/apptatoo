@@ -1,12 +1,12 @@
 // پنل کاربری — قاب، درگاه ورود/ثبت‌نام و مسیریابی تب‌ها.
 import { api } from '../../src/api-client.js?v=2';
-import { el, toast } from '../../src/web-utils.js?v=1';
+import { el, toast } from '../../src/web-utils.js?v=2';
 
 const TABS = [
-  { id: 'profile', label: 'پروفایل', mod: () => import('./profile.js?v=1') },
-  { id: 'designs', label: 'طرح‌های من', mod: () => import('./my-designs.js?v=1') },
-  { id: 'favorites', label: 'علاقه‌مندی‌ها', mod: () => import('./favorites.js?v=1') },
-  { id: 'requests', label: 'درخواست‌های من', mod: () => import('./my-requests.js?v=1') },
+  { id: 'profile', label: 'پروفایل', mod: () => import('./profile.js?v=2') },
+  { id: 'designs', label: 'طرح‌های من', mod: () => import('./my-designs.js?v=2') },
+  { id: 'favorites', label: 'علاقه‌مندی‌ها', mod: () => import('./favorites.js?v=2') },
+  { id: 'requests', label: 'درخواست‌های من', mod: () => import('./my-requests.js?v=2') },
 ];
 
 const gate = document.getElementById('gate');

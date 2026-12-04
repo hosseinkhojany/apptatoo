@@ -1,6 +1,6 @@
 // پنل ادمین — مدیریت طرح‌ها (آپلود/ویرایش/حذف)
 import { api } from '../../src/api-client.js?v=2';
-import { el, toast } from '../../src/web-utils.js?v=1';
+import { el, toast } from '../../src/web-utils.js?v=2';
 
 let cats = [];
 let filters = { q: '', category_id: 0, color_type: '' };
