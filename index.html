@@ -401,10 +401,12 @@
     /* ==================== ردیف حساب/ورود در گالری + علاقه‌مندی ==================== */
     .gallery-user { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
     .gallery-user .u-link {
-      color: #dfe6ff; text-decoration: none; font-size: 12px;
-      border: 1px solid #3d4553; border-radius: 999px; background: #262a33; padding: 6px 14px;
+      color: #dfe6ff; text-decoration: none; font-size: 12px; font-weight: 500;
+      border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 999px;
+      background: linear-gradient(165deg, #313848, #293040);
+      padding: 7px 16px; transition: all .15s ease;
     }
-    .gallery-user .u-link:hover { border-color: #5b7fd4; color: #fff; }
+    .gallery-user .u-link:hover { border-color: rgba(126, 162, 255, 0.55); transform: translateY(-1px); box-shadow: 0 5px 14px rgba(0, 0, 0, 0.3); }
     .heart-btn {
       position: absolute; bottom: 8px; left: 8px; z-index: 2; width: 30px; height: 30px;
       border: none; border-radius: 999px; background: rgba(20, 22, 28, 0.78);
@@ -412,11 +414,13 @@
     }
     .heart-btn.on { color: #ff6b6b; }
     #save-scene-btn {
-      width: 100%; padding: 10px; border: none; border-radius: 10px;
-      background: #2f5a3a; color: #c9f0d2; font-size: 14px; cursor: pointer; margin-bottom: 12px;
+      width: 100%; padding: 11px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #2f5a3a, #3d7a4d); color: #d5f5de; font-size: 14px; font-weight: bold;
+      cursor: pointer; margin-bottom: 12px; transition: all .15s ease;
+      box-shadow: 0 5px 14px rgba(61, 122, 77, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.15);
     }
-    #save-scene-btn:hover { background: #3a6b49; }
-    #save-scene-btn:disabled { opacity: .5; cursor: default; }
+    #save-scene-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(61, 122, 77, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.15); }
+    #save-scene-btn:disabled { opacity: .5; cursor: default; transform: none; box-shadow: none; }
 
     /* ==================== موبایل: پنل به‌صورت شیت پایین ==================== */
     @media (max-width: 860px) {

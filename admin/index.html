@@ -3,26 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#141721" />
   <title>پنل مدیریت داروینا</title>
   <script>window.__API = new URL('api/', new URL('../', document.baseURI)).href;</script>
-  <link rel="stylesheet" href="../src/panels.css?v=1" />
-  <style>
-    .login-box { max-width: 420px; margin: 12vh auto 0; }
-    .login-box h2 { font-size: 16px; margin-bottom: 14px; }
-  </style>
+  <link rel="stylesheet" href="../src/panels.css?v=2" />
+  <script>
+    // اگر هر ماژولی لود/اجرا نشود، دیگر صفحه‌ی خالی نمی‌بینیم؛ علت نشان داده می‌شود.
+    window.addEventListener('error', function (e) {
+      var g = document.getElementById('gate');
+      if (!g) return;
+      g.innerHTML = '<div class="fatal"><b>خطا در بارگذاری پنل</b><br>' +
+        String((e && e.message) || 'خطای ناشناخته').replace(/[<>&]/g, '') +
+        '<br><small>اگر برای اولین‌بار است این صفحه را باز می‌کنید، مطمئن شوید سرور از پوشه‌ی اصلی پروژه (که پوشه‌های src/ و admin/ و api/ را دارد) سرو می‌کند.</small></div>';
+    }, true);
+  </script>
 </head>
 <body>
   <div id="app" class="layout">
-    <div id="gate"></div>
+    <!-- اسپلش: تا وقتی ماژول‌ها نیامده‌اند این دیده می‌شود (هرگز خالی نمی‌ماند) -->
+    <div id="gate">
+      <div class="auth-wrap">
+        <div style="text-align:center">
+          <div class="brand-logo" style="margin:0 auto 14px;animation:pulse 1.4s ease infinite">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.6 18.6 13a7 7 0 1 1-13.2 0Z" fill="#fff" opacity=".95"/></svg>
+          </div>
+          <div style="color:#8f97a6;font-size:13px">در حال بارگذاری پنل مدیریت…</div>
+        </div>
+      </div>
+      <style>@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}</style>
+    </div>
+
     <div id="shell" hidden>
       <header class="topbar">
-        <div>
-          <h1>پنل مدیریت داروینا</h1>
-          <div class="sub" id="me-label"></div>
+        <div class="brand">
+          <div class="brand-logo">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.6 18.6 13a7 7 0 1 1-13.2 0Z" fill="#fff" opacity=".95"/></svg>
+          </div>
+          <div class="brand-title">پنل مدیریت داروینا<small id="me-label"></small></div>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
-          <a class="btn btn-ghost" href="../index.html" style="font-size:12px">‹ گالری</a>
-          <button id="logout-btn" class="btn btn-ghost">خروج</button>
+          <a class="btn btn-ghost btn-sm" href="../index.html">‹ گالری</a>
+          <button id="logout-btn" class="btn btn-ghost btn-sm">خروج</button>
         </div>
       </header>
       <nav id="tabs" class="nav"></nav>
@@ -30,6 +51,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/admin.js?v=1"></script>
+  <script type="module" src="./js/admin.js?v=2"></script>
 </body>
 </html>

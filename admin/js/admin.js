@@ -47,10 +47,17 @@ async function switchTab(id) {
 function renderLogin() {
   shell.hidden = true;
   gate.hidden = false;
-  const box = el('div', { class: 'panel-card login-box' }, el('h2', { text: 'ورود مدیر' }));
+
+  const card = el('div', { class: 'auth-card' },
+    el('div', { class: 'brand' },
+      el('div', { class: 'brand-logo', html: '<svg viewBox="0 0 24 24" fill="none"><path d="M12 2.6 18.6 13a7 7 0 1 1-13.2 0Z" fill="#fff" opacity=".95"/></svg>' }),
+      el('div', { class: 'brand-title', text: 'داروینا' })),
+    el('h2', { text: 'ورود مدیر' }),
+    el('div', { class: 'auth-sub', text: 'برای مدیریت طرح‌ها، کاربران و درخواست‌ها وارد شوید' }));
+
   const fName = el('input', { type: 'text', placeholder: 'ایمیل، تلفن یا نام کاربری' });
-  const fPass = el('input', { type: 'password', placeholder: 'رمز عبور', style: 'margin-top:10px' });
-  const btn = el('button', { class: 'btn btn-primary', style: 'width:100%;margin-top:14px', text: 'ورود' });
+  const fPass = el('input', { type: 'password', placeholder: 'رمز عبور' });
+  const btn = el('button', { class: 'btn btn-primary', style: 'width:100%;margin-top:18px;padding:13px', text: 'ورود به پنل مدیریت' });
 
   const submit = async () => {
     btn.disabled = true;
@@ -61,13 +68,18 @@ function renderLogin() {
     } catch (e) {
       toast(e.message, true);
       btn.disabled = false;
-      btn.textContent = 'ورود';
+      btn.textContent = 'ورود به پنل مدیریت';
     }
   };
   btn.addEventListener('click', submit);
   fPass.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
-  box.append(fName, fPass, btn);
-  gate.replaceChildren(box);
+
+  card.append(
+    el('div', null, el('label', { class: 'fld', text: 'ایمیل / تلفن' }), fName),
+    el('div', null, el('label', { class: 'fld', text: 'رمز عبور' }), fPass),
+    btn,
+    el('a', { class: 'auth-back', href: '../index.html', text: '‹ بازگشت به گالری تتو' }));
+  gate.replaceChildren(el('div', { class: 'auth-wrap' }, card));
 }
 
 async function renderShell() {

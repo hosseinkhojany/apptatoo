@@ -43,25 +43,40 @@ function field(label, type, placeholder) {
   return el('div', null, el('label', { class: 'fld', text: label }), el('input', { type, placeholder }));
 }
 
+const LOGO_SVG = '<svg viewBox="0 0 24 24" fill="none"><path d="M12 2.6 18.6 13a7 7 0 1 1-13.2 0Z" fill="#fff" opacity=".95"/></svg>';
+
+function authCard() {
+  return el('div', { class: 'auth-card' },
+    el('div', { class: 'brand' },
+      el('div', { class: 'brand-logo', html: LOGO_SVG }),
+      el('div', { class: 'brand-title', text: 'داروینا' })));
+}
+
 function renderAuth() {
   shell.hidden = true;
   gate.hidden = false;
-  const box = el('div', { class: 'panel-card auth-box' });
+
+  const card = authCard();
+  card.append(
+    el('h2', { text: 'حساب کاربری' }),
+    el('div', { class: 'auth-sub', text: 'برای ذخیرهٔ طرح‌ها، علاقه‌مندی‌ها و رزرو نوبت وارد شوید' }));
+
   const tabs = el('div', { class: 'auth-tabs' },
-    el('button', { id: 'at-login', text: 'ورود' }),
+    el('button', { id: 'at-login', class: 'active', text: 'ورود' }),
     el('button', { id: 'at-reg', text: 'ثبت‌نام' }));
   const loginPane = el('div', { id: 'pane-login' },
-    field('ایمیل یا تلفن', 'text', 'you@example.com / 0912…'),
-    field('رمز عبور', 'password', '••••••'),
-    el('button', { id: 'btn-login', class: 'btn btn-primary', style: 'width:100%;margin-top:14px', text: 'ورود' }));
+    field('ایمیل یا شماره تلفن', 'text', 'you@example.com / 0912…'),
+    field('رمز عبور', 'password', '••••••••'),
+    el('button', { id: 'btn-login', class: 'btn btn-primary', style: 'width:100%;margin-top:18px;padding:13px', text: 'ورود به حساب' }));
   const regPane = el('div', { id: 'pane-reg', hidden: true },
     field('نام', 'text', 'نام شما'),
-    field('ایمیل', 'text', 'you@example.com (اختیاری)'),
-    field('تلفن', 'text', '09xxxxxxxxx (اختیاری)'),
+    field('ایمیل (اختیاری)', 'text', 'you@example.com'),
+    field('تلفن (اختیاری)', 'text', '09xxxxxxxxx'),
     field('رمز عبور', 'password', 'حداقل ۶ نویسه'),
-    el('button', { id: 'btn-reg', class: 'btn btn-primary', style: 'width:100%;margin-top:14px', text: 'ثبت‌نام و ورود' }));
-  box.append(tabs, loginPane, regPane);
-  gate.replaceChildren(box);
+    el('button', { id: 'btn-reg', class: 'btn btn-primary', style: 'width:100%;margin-top:18px;padding:13px', text: 'ثبت‌نام و ورود' }));
+  card.append(tabs, loginPane, regPane,
+    el('a', { class: 'auth-back', href: '../index.html', text: '‹ بازگشت به گالری تتو' }));
+  gate.replaceChildren(el('div', { class: 'auth-wrap' }, card));
 
   const setPane = (which) => {
     document.getElementById('pane-login').hidden = which !== 'login';
@@ -78,10 +93,11 @@ function renderAuth() {
     const vals = inputs(loginPane);
     const btn = document.getElementById('btn-login');
     btn.disabled = true;
+    btn.textContent = 'در حال بررسی…';
     try {
       await api('auth.php?action=login', { json: { identifier: vals[0].value.trim(), password: vals[1].value } });
       boot();
-    } catch (e) { toast(e.message, true); btn.disabled = false; }
+    } catch (e) { toast(e.message, true); btn.disabled = false; btn.textContent = 'ورود به حساب'; }
   };
   document.getElementById('btn-login').addEventListener('click', doLogin);
   loginPane.querySelector('input[type=password]').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
@@ -90,13 +106,14 @@ function renderAuth() {
     const vals = inputs(regPane);
     const btn = document.getElementById('btn-reg');
     btn.disabled = true;
+    btn.textContent = 'در حال ساخت حساب…';
     try {
       await api('auth.php?action=register', {
         json: { name: vals[0].value.trim(), email: vals[1].value.trim(), phone: vals[2].value.trim(), password: vals[3].value },
       });
       toast('ثبت‌نام انجام شد.');
       boot();
-    } catch (e) { toast(e.message, true); btn.disabled = false; }
+    } catch (e) { toast(e.message, true); btn.disabled = false; btn.textContent = 'ثبت‌نام و ورود'; }
   };
   document.getElementById('btn-reg').addEventListener('click', doReg);
 }

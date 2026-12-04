@@ -60,22 +60,13 @@ export function el(tag, attrs = {}, ...children) {
 
 let toastRoot = null;
 
-/** پیام کوتاه پایین صفحه. */
+/** پیام کوتاه پایین صفحه (استایل در panels.css: #toast-root .t). */
 export function toast(msg, isError = false) {
-  if (!toastRoot) {
-    toastRoot = document.createElement('div');
-    Object.assign(toastRoot.style, {
-      position: 'fixed', bottom: '18px', right: '50%', transform: 'translateX(50%)',
-      zIndex: 9999, maxWidth: '92%',
-    });
+  if (!toastRoot || !toastRoot.isConnected) {
+    toastRoot = el('div', { id: 'toast-root' });
     document.body.appendChild(toastRoot);
   }
-  const t = el('div', {
-    style: 'padding:11px 16px;border-radius:10px;font-size:13px;margin-bottom:8px;' +
-      'box-shadow:0 6px 18px rgba(0,0,0,.45);transition:opacity .3s;color:#fff;' +
-      'background:' + (isError ? '#a14545' : '#2f5a3a') + ';border:1px solid ' + (isError ? '#c46b6b' : '#4a8a5a'),
-    text: msg,
-  });
+  const t = el('div', { class: 't ' + (isError ? 'err' : 'ok'), text: msg });
   toastRoot.appendChild(t);
   setTimeout(() => { t.style.opacity = '0'; }, 2600);
   setTimeout(() => t.remove(), 2950);
