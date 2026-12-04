@@ -26,12 +26,15 @@ export function apiUrl(path) {
 /**
  * فراخوانی API.
  * opts:
- *   method (پیش‌فرض GET)
- *   json   → بدنه JSON
- *   form   → بدنه فرم urlencoded یا FormData
- *   body   → FormData (آپلود فایل)
+ *   method    (پیش‌فرض GET)
+ *   json      → بدنه JSON
+ *   form      → بدنه فرم urlencoded
+ *   body      → FormData (آپلود فایل)
+ *   timeoutMs → سقف انتظار پاسخ (پیش‌فرض ۱۵ ثانیه؛ برای آپلود سنگین بیشتر بدهید)
  * برمی‌گرداند: data پاسخ؛ در خطا throw با message/status می‌کند.
  */
+const DEFAULT_TIMEOUT_MS = 15000;
+
 export async function api(path, opts = {}) {
   const method = (opts.method || 'GET').toUpperCase();
   const headers = {};
@@ -47,7 +50,20 @@ export async function api(path, opts = {}) {
   }
   if (method !== 'GET') headers['X-CSRF-Token'] = await getCSRFToken();
 
-  const res = await fetch(API + path, { method, headers, body, credentials: 'same-origin' });
+  // هیچ درخواستی نباید بی‌نهایت منتظر بماند (مثلاً وقتی PHP به MySQL نمی‌رسد)
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || DEFAULT_TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch(API + path, { method, headers, body, credentials: 'same-origin', signal: ctrl.signal });
+  } catch (e) {
+    clearTimeout(timer);
+    throw new Error((e && e.name === 'AbortError')
+      ? 'پاسخ سرور بیش از حد طول کشید (سرور/دیتابیس در دسترس نیست؟)'
+      : 'ارتباط با سرور برقرار نشد.');
+  }
+  clearTimeout(timer);
+
   let data = null;
   try { data = await res.json(); } catch (e) { /* پاسخ JSON نیست */ }
   if (!res.ok || !data || data.ok !== true) {

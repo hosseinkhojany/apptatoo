@@ -1,5 +1,5 @@
 // پنل ادمین — تنظیمات سایت (شامل قفل طرح‌های رنگی)
-import { api } from '../../src/api-client.js?v=1';
+import { api } from '../../src/api-client.js?v=2';
 import { el, toast } from '../../src/web-utils.js?v=1';
 
 const FIELDS = [

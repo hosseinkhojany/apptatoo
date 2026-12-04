@@ -10,7 +10,7 @@
 import { loadLocalPack, getItems, addItem, subscribe } from './tattoo-library.js?v=5';
 import { prepareTattooImage, fileToDataURL } from './tattoo-source.js';
 import { uploadUrl } from './uploads-config.js?v=2';
-import { api } from './api-client.js?v=1';
+import { api } from './api-client.js?v=2';
 import { fetchCatalog } from './db-catalog.js?v=1';
 import { toast } from './web-utils.js?v=1';
 

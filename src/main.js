@@ -11,7 +11,7 @@ import { createCameraNav, fullBodyView, VIEW_DIRECTIONS, BODY_REGIONS } from './
 import { applySkinMaterial, classifySkinMaterial, averageTextureColor, setSkinParam, skinUniforms, getSkinDetailMap } from './skin.js?v=2';
 import { createInkMaterial, updateInkGeometryUniforms, setInkPreset, setInkParam, detectArtColor, INK_PRESETS } from './ink.js';
 import { loadLocalPack, getItems, subscribe } from './tattoo-library.js?v=5';
-import { api } from './api-client.js?v=1';
+import { api } from './api-client.js?v=2';
 
 const MODEL_URL = 'assets/models/standing_man.glb';
 // سقف انتظار برای بارگذاری مدل: اگر شبکه کند باشد، کاربر بی‌نهایت صبر نمی‌کند

@@ -1,5 +1,5 @@
 // پنل ادمین — پشتیبان‌گیری (خروجی/بازیابی)
-import { api, apiUrl } from '../../src/api-client.js?v=1';
+import { api, apiUrl } from '../../src/api-client.js?v=2';
 import { el, toast, readTextFile } from '../../src/web-utils.js?v=1';
 
 export async function init(root) {
@@ -28,7 +28,7 @@ export async function init(root) {
     let text;
     try { text = await readTextFile(file); } catch (e) { toast('خواندن فایل ناموفق بود.', true); return; }
     try {
-      const r = await api('backup.php?action=import', { json: { data: text } });
+      const r = await api('backup.php?action=import', { json: { data: text }, timeoutMs: 120000 });
       toast(r && r.message ? r.message : 'بازیابی انجام شد.');
     } catch (e) {
       toast(e.message, true);

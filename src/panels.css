@@ -242,6 +242,10 @@ label.fld { display: block; font-size: 12px; color: #93a0b5; margin: 12px 0 5px;
 .auth-tabs button.active { background: linear-gradient(135deg, #4d6dbd, #6b93e8); color: #fff; box-shadow: 0 4px 12px rgba(91, 127, 212, 0.35); }
 .auth-back { display: block; text-align: center; margin-top: 16px; font-size: 12px; color: #8f97a6; text-decoration: none; }
 .auth-back:hover { color: #a7c0ff; }
+.auth-warn {
+  background: rgba(186, 74, 74, 0.12); border: 1px solid rgba(214, 100, 100, 0.45);
+  color: #ffc9c9; border-radius: 12px; padding: 10px 14px; font-size: 12px; line-height: 1.9; margin-bottom: 14px;
+}
 
 /* ---------- اعلان‌ها (toast) ---------- */
 #toast-root { position: fixed; bottom: 18px; right: 50%; transform: translateX(50%); z-index: 9999; max-width: 92%; }

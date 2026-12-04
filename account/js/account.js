@@ -1,5 +1,5 @@
 // پنل کاربری — قاب، درگاه ورود/ثبت‌نام و مسیریابی تب‌ها.
-import { api } from '../../src/api-client.js?v=1';
+import { api } from '../../src/api-client.js?v=2';
 import { el, toast } from '../../src/web-utils.js?v=1';
 
 const TABS = [
@@ -17,6 +17,7 @@ const meLabel = document.getElementById('me-label');
 
 let me = null;
 let active = 'profile';
+let authNote = ''; // آخرین خطای اتصال به سرور (روی صفحه ورود نشان داده می‌شود)
 
 function buildTabs() {
   tabsEl.replaceChildren();
@@ -60,6 +61,9 @@ function renderAuth() {
   card.append(
     el('h2', { text: 'حساب کاربری' }),
     el('div', { class: 'auth-sub', text: 'برای ذخیرهٔ طرح‌ها، علاقه‌مندی‌ها و رزرو نوبت وارد شوید' }));
+  if (authNote) {
+    card.append(el('div', { class: 'auth-warn', text: 'اتصال به سرور برقرار نشد: ' + authNote }));
+  }
 
   const tabs = el('div', { class: 'auth-tabs' },
     el('button', { id: 'at-login', class: 'active', text: 'ورود' }),
@@ -131,7 +135,13 @@ async function renderShell() {
 }
 
 async function boot() {
-  try { me = await api('auth.php?action=me'); } catch (e) { me = null; }
+  try {
+    me = await api('auth.php?action=me');
+    authNote = '';
+  } catch (e) {
+    me = null;
+    authNote = (e && e.message) ? e.message : '';
+  }
   if (!me) renderAuth();
   else await renderShell();
 }

@@ -1,5 +1,5 @@
 // پنل ادمین — آمار و گزارش کامل
-import { api } from '../../src/api-client.js?v=1';
+import { api } from '../../src/api-client.js?v=2';
 import { el, faNum, fmtDate } from '../../src/web-utils.js?v=1';
 
 const TYPE_FA = { booking: 'رزرو نوبت', consult: 'مشاوره', quote: 'استعلام قیمت' };

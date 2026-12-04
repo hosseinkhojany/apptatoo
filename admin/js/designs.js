@@ -1,5 +1,5 @@
 // پنل ادمین — مدیریت طرح‌ها (آپلود/ویرایش/حذف)
-import { api } from '../../src/api-client.js?v=1';
+import { api } from '../../src/api-client.js?v=2';
 import { el, toast } from '../../src/web-utils.js?v=1';
 
 let cats = [];
@@ -168,7 +168,8 @@ export async function init(root) {
     if (id) fd.append('id', id);
     const action = id ? 'update' : 'create';
     try {
-      await api('designs.php?action=' + action, { body: fd });
+      // آپلود تصویر ممکن است سنگین باشد؛ سقف انتظار ۲ دقیقه
+      await api('designs.php?action=' + action, { body: fd, timeoutMs: 120000 });
       toast(id ? 'طرح به‌روزرسانی شد.' : 'طرح جدید افزوده شد.');
       dform.hidden = true;
       await loadCategories();

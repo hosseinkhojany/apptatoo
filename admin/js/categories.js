@@ -1,5 +1,5 @@
 // پنل ادمین — دسته‌بندی‌ها
-import { api } from '../../src/api-client.js?v=1';
+import { api } from '../../src/api-client.js?v=2';
 import { el, toast, faNum } from '../../src/web-utils.js?v=1';
 
 export async function init(root) {

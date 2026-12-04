@@ -50,9 +50,15 @@ function current_user(): ?array
         $user = null;
         return null;
     }
-    $stmt = db()->prepare('SELECT id, email, phone, name, role, status, created_at, last_login_at FROM users WHERE id = ?');
-    $stmt->execute([$id]);
-    $user = $stmt->fetch();
+    try {
+        $stmt = db()->prepare('SELECT id, email, phone, name, role, status, created_at, last_login_at FROM users WHERE id = ?');
+        $stmt->execute([$id]);
+        $user = $stmt->fetch();
+    } catch (Throwable $e) {
+        // دیتابیس در دسترس نیست: مثل «وارد نشده» رفتار کن تا JSON سالم برگردد (نه Fatal)
+        $user = null;
+        return null;
+    }
     if (!$user || $user['status'] !== 'active') {
         $user = null;
         return null;

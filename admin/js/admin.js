@@ -1,5 +1,5 @@
 // پنل ادمین — قاب، درگاه ورود و مسیریابی تب‌ها.
-import { api } from '../../src/api-client.js?v=1';
+import { api } from '../../src/api-client.js?v=2';
 import { el, toast } from '../../src/web-utils.js?v=1';
 
 const TABS = [
@@ -22,6 +22,7 @@ const meLabel = document.getElementById('me-label');
 
 let me = null;
 let active = 'dashboard';
+let authNote = ''; // آخرین خطای اتصال به سرور (روی صفحه ورود نشان داده می‌شود)
 
 function buildTabs() {
   tabsEl.replaceChildren();
@@ -79,6 +80,10 @@ function renderLogin() {
     el('div', null, el('label', { class: 'fld', text: 'رمز عبور' }), fPass),
     btn,
     el('a', { class: 'auth-back', href: '../index.html', text: '‹ بازگشت به گالری تتو' }));
+  if (authNote) {
+    const warn = el('div', { class: 'auth-warn', text: 'اتصال به سرور برقرار نشد: ' + authNote });
+    card.insertBefore(warn, btn.parentNode === card ? btn : card.children[2]);
+  }
   gate.replaceChildren(el('div', { class: 'auth-wrap' }, card));
 }
 
@@ -97,8 +102,10 @@ async function renderShell() {
 async function boot() {
   try {
     me = await api('auth.php?action=me');
+    authNote = '';
   } catch (e) {
     me = null;
+    authNote = (e && e.message) ? e.message : '';
   }
   if (!me || me.role !== 'admin') {
     renderLogin();
