@@ -11,6 +11,7 @@ import { createCameraNav, fullBodyView, VIEW_DIRECTIONS, BODY_REGIONS } from './
 import { applySkinMaterial, classifySkinMaterial, averageTextureColor, setSkinParam, skinUniforms, getSkinDetailMap } from './skin.js?v=2';
 import { createInkMaterial, updateInkGeometryUniforms, setInkPreset, setInkParam, detectArtColor, INK_PRESETS } from './ink.js';
 import { loadLocalPack, getItems, subscribe } from './tattoo-library.js?v=5';
+import { api } from './api-client.js?v=1';
 
 const MODEL_URL = 'assets/models/standing_man.glb';
 // سقف انتظار برای بارگذاری مدل: اگر شبکه کند باشد، کاربر بی‌نهایت صبر نمی‌کند
@@ -601,7 +602,7 @@ function rebuildDecal(t) {
   }
 }
 
-function addTattoo(src, point, normal, target, bone, targetBaked) {
+function addTattoo(src, point, normal, target, bone, targetBaked, opts = {}) {
   const t = {
     id: nextId++,
     src,
@@ -610,9 +611,9 @@ function addTattoo(src, point, normal, target, bone, targetBaked) {
     targetBaked,
     position: point.clone(),
     normal: normal.clone(),
-    rotation: 0,
-    size: 0.15,
-    opacity: 0.9,
+    rotation: opts.rotation != null ? Number(opts.rotation) : 0,
+    size: opts.size != null ? Number(opts.size) : 0.15,
+    opacity: opts.opacity != null ? Number(opts.opacity) : 0.9,
     aspect: 1,
     texture: null,
     material: null,
@@ -634,7 +635,10 @@ function addTattoo(src, point, normal, target, bone, targetBaked) {
     skinRoughness: skinMaterial ? skinMaterial.roughness : 0.52,
     opacity: t.opacity,
   });
+  if (opts.preset) setInkPreset(t.material, opts.preset);
   t.preset = t.material.userData.preset;
+  if (opts.inkDensity != null) setInkParam(t.material, 'uInkDensity', Number(opts.inkDensity));
+  if (opts.inkSpread != null) setInkParam(t.material, 'uInkSpread', Number(opts.inkSpread));
   rebuildDecal(t);
   decals.push(t);
   selectDecal(t);
@@ -936,6 +940,167 @@ window.addEventListener('tattoo:apply', () => {
   onResize();
 });
 
+// ---------- ورود مستقیم از حساب کاربری به ادیتور (بدون عبور از انتخاب گالری) ----------
+function revealEditor() {
+  const g = document.getElementById('screen-gallery');
+  const e = document.getElementById('screen-editor');
+  if (g && !g.classList.contains('hidden')) g.classList.add('hidden');
+  if (e) e.classList.add('revealed');
+  if (renderPaused) {
+    renderPaused = false;
+    clock.getDelta(); // دور انداختن زمان انباشته
+    onResize();
+  }
+}
+
+// اسنپ‌شات canvas به‌صورت dataURL (برای بندانگشتی طرح ذخیره‌شده)
+function captureThumb() {
+  try {
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL('image/jpeg', 0.72);
+  } catch (e) {
+    return '';
+  }
+}
+
+// ساخت payload صحنه: پارامترهای پوست (اسلایدر)، دوربین و لیست تتوها با تنظیمات کامل
+function buildScenePayload() {
+  const skin = {
+    detailPct: Number(skinDetailInput.value),
+    sssPct: Number(skinSssInput.value),
+    glossPct: Number(skinGlossInput.value),
+  };
+  const decalData = [];
+  for (const t of decals) {
+    const u = t.material.userData.uniforms;
+    decalData.push({
+      src: t.src,
+      position: t.position.toArray(),
+      normal: t.normal.toArray(),
+      rotation: t.rotation,
+      size: t.size,
+      opacity: t.opacity,
+      inkDensity: u.uInkDensity ? u.uInkDensity.value : 0.6,
+      inkSpread: u.uInkSpread ? u.uInkSpread.value : 0.3,
+      preset: t.material.userData.preset || null,
+      aspect: t.aspect || 1,
+    });
+  }
+  return {
+    version: 1,
+    skin,
+    camera: { position: camera.position.toArray(), target: controls.target.toArray() },
+    decals: decalData,
+  };
+}
+
+// بازسازی یک تتو از روی داده‌ی ذخیره‌شده: برخورد با سطح بدن در همان نقطه و اتصال به استخوان غالب
+function placeDecalFromScene(it) {
+  if (!it || !it.src) return false;
+  const pos = Array.isArray(it.position) ? new THREE.Vector3(...it.position) : null;
+  const nrm = Array.isArray(it.normal) ? new THREE.Vector3(...it.normal).normalize() : null;
+  if (!pos || !nrm) return false;
+  const meshes = placementMeshes.length ? placementMeshes : bodyMeshes;
+  const rRay = new THREE.Raycaster();
+  const probe = pos.clone().addScaledVector(nrm, 0.005);
+  rRay.set(probe, nrm.clone().negate());
+  let hits = rRay.intersectObjects(meshes, false);
+  if (!hits.length) {
+    // تلاش دوم: از راستای دوربین
+    const dir = camera.position.clone().sub(pos).normalize();
+    rRay.set(pos.clone().addScaledVector(dir, 0.01), dir);
+    hits = rRay.intersectObjects(meshes, false);
+  }
+  if (!hits.length) return false;
+  const hit = hits[0];
+  const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
+  const bone = hit.object.isSkinnedMesh ? findDominantBone(hit.object, hit.face) : null;
+  const target = bone ? bakeMesh(hit.object) : hit.object;
+  addTattoo(it.src, hit.point, normal, target, bone, Boolean(bone), {
+    rotation: it.rotation != null ? Number(it.rotation) : 0,
+    size: it.size != null ? Number(it.size) : 0.15,
+    opacity: it.opacity != null ? Number(it.opacity) : 0.9,
+    inkDensity: it.inkDensity != null ? Number(it.inkDensity) : undefined,
+    inkSpread: it.inkSpread != null ? Number(it.inkSpread) : undefined,
+    preset: it.preset || null,
+  });
+  return true;
+}
+
+// بارگذاری یک صحنه‌ی کامل: حذف تتوهای فعلی، اعمال پوست، بازسازی تتوها و دوربین
+function loadScene(json) {
+  if (!json || typeof json !== 'object') return false;
+
+  for (const t of decals.slice()) removeDecal(t);
+  selectedDecal = null;
+  editorEl.hidden = true;
+
+  const s = json.skin || {};
+  const detailPct = s.detailPct != null ? Number(s.detailPct) : 0;
+  const sssPct = s.sssPct != null ? Number(s.sssPct) : 55;
+  const glossPct = s.glossPct != null ? Number(s.glossPct) : 48;
+  skinDetailInput.value = String(detailPct);
+  skinSssInput.value = String(sssPct);
+  skinGlossInput.value = String(glossPct);
+  setSkinParam('detailScale', detailPct / 100);
+  setSkinParam('sssStrength', sssPct / 100);
+  setSkinParam('roughBias', (0.48 - glossPct / 100) * 0.6);
+  updateSkinLabels();
+
+  ensurePlacementPose();
+
+  const items = Array.isArray(json.decals) ? json.decals : [];
+  let placed = 0;
+  for (const it of items) {
+    if (placeDecalFromScene(it)) placed++;
+  }
+
+  const cam = json.camera || {};
+  if (cam.position) camera.position.fromArray(cam.position);
+  if (cam.target) controls.target.fromArray(cam.target);
+  controls.update();
+  renderPlacedList();
+  return placed;
+}
+
+// دکمه‌ی «ذخیرهٔ طرح» — ورود لازم است
+const saveSceneBtn = document.getElementById('save-scene-btn');
+if (saveSceneBtn) {
+  saveSceneBtn.addEventListener('click', async () => {
+    if (decals.length === 0) {
+      setHint('ابتدا یک طرح را روی مدل اعمال کنید.');
+      return;
+    }
+    let me = null;
+    try {
+      me = await api('auth.php?action=me');
+    } catch {
+      me = null;
+    }
+    if (!me) {
+      setHint('برای ذخیرهٔ طرح باید وارد حساب کاربری شوید.');
+      return;
+    }
+    const payload = buildScenePayload();
+    const thumb = captureThumb();
+    saveSceneBtn.disabled = true;
+    try {
+      const r = await api('saved-designs.php?action=save', {
+        json: {
+          title: 'طرح ' + new Date().toISOString().slice(0, 16).replace('T', ' '),
+          scene_json: JSON.stringify(payload),
+          thumb,
+        },
+      });
+      setHint('طرح ذخیره شد' + (r && r.id ? ' (کد ' + r.id + ')' : '') + '. از «حساب من → طرح‌های من» در دسترس است.');
+    } catch (e) {
+      setHint('ذخیرهٔ طرح ناموفق بود: ' + ((e && e.message) || 'خطای ناشناخته'));
+    } finally {
+      saveSceneBtn.disabled = false;
+    }
+  });
+}
+
 // مدل و صحنه آماده‌اند؛ صفحه‌ی گالری از این به بعد اجازه‌ی ورود به ادیتور را می‌دهد
 window.__modelReady = true;
 window.dispatchEvent(new Event('app:model-ready'));
@@ -952,3 +1117,30 @@ window.__debug = {
   restTargetLocals: Object.fromEntries(
     [...restTarget].filter(([n]) => n.name).map(([n]) => [n.name, n.quaternion.toArray()])),
 };
+
+// رابط عمومی برای پنل کاربری و تست
+window.__apptatoo = {
+  saveScene: buildScenePayload,
+  loadScene,
+  captureThumb,
+  revealEditor,
+  api,
+};
+
+// بارگذاری طرح ذخیره‌شده از پنل کاربری (index.html#saved=ID)
+const savedMatch = /^#saved=(\d{1,10})$/.exec(location.hash);
+if (savedMatch) {
+  revealEditor();
+  setHint('در حال بارگذاری طرح ذخیره‌شده…');
+  (async () => {
+    try {
+      const d = await api('saved-designs.php?id=' + savedMatch[1]);
+      if (!d || !d.scene_json) throw new Error('طرح پیدا نشد');
+      const placed = loadScene(JSON.parse(d.scene_json));
+      hintEl.textContent = 'طرح ذخیره‌شده بارگذاری شد (' + placed + ' تتو).';
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch (e) {
+      setHint('بارگذاری طرح ذخیره‌شده ناموفق بود: ' + ((e && e.message) || 'خطای ناشناخته'));
+    }
+  })();
+}

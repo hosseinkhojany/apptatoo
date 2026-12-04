@@ -35,15 +35,15 @@ if (!isset($mimes[$ext])) {
 }
 
 $mime = $mimes[$ext];
-$remotePath = '/design/uploads/' . $file;
 
-// ۱) مسیر محلی (اگر open_basedir اجازه دهد)
-$roots = [
-    '/home/darnia/domains/darnial.ir/public_html',
-    dirname(__DIR__),
+// ۱) مسیر محلی: اول طرح‌های مدیریت‌شده در پوشه‌ی uploads همین پروژه (پنل ادمین)،
+//    بعد کاتالوگ darnial (اگر پروژه داخل ریشه‌ی وب نصب شده باشد).
+$localCandidates = [
+    __DIR__ . '/uploads/' . $file,
+    dirname(__DIR__) . '/design/uploads/' . $file,
+    '/home/darnia/domains/darnial.ir/public_html/design/uploads/' . $file,
 ];
-foreach ($roots as $root) {
-    $local = rtrim($root, '/') . $remotePath;
+foreach ($localCandidates as $local) {
     if (is_file($local) && is_readable($local)) {
         header('Content-Type: ' . $mime);
         header('Content-Length: ' . filesize($local));
@@ -55,6 +55,8 @@ foreach ($roots as $root) {
         exit;
     }
 }
+
+$remotePath = '/design/uploads/' . $file;
 
 // ۲) واکشی از دامنه‌ی دیگر
 if (function_exists('curl_init')) {

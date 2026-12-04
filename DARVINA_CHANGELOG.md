@@ -4,6 +4,42 @@
 
 ---
 
+## 2026-12-04 — DeepSeek Harness — درخواست کاربر: پنل ادمین/مدیریت + پنل کاربری + بک‌اند (PHP+MySQL)
+
+### مشکل
+اپ داروینا فقط دو صفحه (گالری + ادیتور سه‌بعدی) بود و هیچ بک‌اند/پنل مدیریت یا کاربری نداشت؛ بخش‌های پنل برای تکمیل سایت لازم بود.
+
+### تغییرات
+- **بک‌اند PHP+MySQL**: `api/` با `config.php, db.php, response.php, helpers.php, auth.php, settings.php, catalog.php, categories.php, designs.php, requests.php, favorites.php, saved-designs.php, content.php, stats.php, track.php, backup.php, files.php, install.php` + `schema.sql` + نصب‌کننده‌ی وب (`api/install.php` که config.local.php می‌سازد، جدول‌ها و ادمین اول را می‌سازد).
+- **احراز هویت**: ثبت‌نام/ورود/خروج/تغییر رمز؛ نشست PHP با `HttpOnly`+`SameSite=Lax`؛ **CSRF** (`X-CSRF-Token`)؛ محدودیت تلاش ورود؛ آپلود امن تصویر (حجم/نوع/نام تصادفی).
+- **پنل ادمین** (`admin/`): داشبورد، طرح‌ها (آپلود/ویرایش/حذف)، دسته‌بندی‌ها، تنظیمات (قفل طرح‌های رنگی و…)، کاربران/مشتریان، درخواست‌ها و نوبت، محتوای سایت، آمار، پشتیبان‌گیری (export/import).
+- **پنل کاربری** (`account/`): ورود/ثبت‌نام، پروفایل و تغییر رمز، «طرح‌های من» (ذخیره‌ی صحنه‌ی ادیتور + بازخوانی با `#saved=ID`)، علاقه‌مندی‌ها، ثبت درخواست و پیگیری.
+- **صفحه‌ی اطلاعات/تماس** (`site/`) از `content_items` و `settings`.
+- **گالری** (`src/gallery.js`): ردیف «ورود / حساب کاربری»، قلب علاقه‌مندی (طرح‌های دیتابیس)، کاتالوگ دیتابیس (`api/catalog.php`) با fallback به مسیر قبلی، خواندن `color_locked` از تنظیمات دیتابیس با fallback به `tattoo_panel`.
+- **ادیتور** (`src/main.js`): دکمه‌ی «ذخیرهٔ طرح»، `window.__apptatoo` (`loadScene`/`saveScene`/`captureThumb`/`revealEditor`)، `addTattoo` با `opts`، بارگذاری صحنه از هش.
+- **مشترکات**: `src/api-client.js` (API+CSRF)، `src/web-utils.js` (el/esc/toast/faNum/fmtDate/…)، `src/panels.css`، `src/db-catalog.js`.
+- **ابزارها/مستندات**: `tools/check_php.py` (چک ساختاری PHP بدون PHP CLI)، `tests/api.sh` (تست curl)، `LOCAL_SETUP.md`، `PANELS_SPEC.md`.
+
+### فایل‌ها
+| بخش | فایل‌ها |
+|---|---|
+| بک‌اند | api/*.php (۱۸ فایل) + schema.sql |
+| پنل ادمین | admin/index.html + admin/js (۹ ماژول) |
+| پنل کاربری | account/index.html + account/js (۵ ماژول) |
+| گالری/ادیتور | index.html، src/gallery.js، src/main.js، src/db-catalog.js |
+| مشترک | src/api-client.js، src/web-utils.js، src/panels.css |
+| پروکسی | uploads-image.php (سرو پوشه‌ی uploads محلی) |
+
+### تست
+- لینت JS: `node --check` روی همه‌ی `src` + `admin/js` + `account/js` → **PASS**.
+- چک ساختاری PHP (بدون PHP CLI): `tools/check_php.py` روی همه‌ی `api/*.php` → **PASS**.
+- تست اجرایی مرورگر/دیتابیس: **NOT RUN** — این دستگاه PHP/MySQL ندارد؛ روی محیط مقصد با `php -l api/*.php` و `tests/api.sh` (مستند در LOCAL_SETUP.md).
+
+### نتایج
+- بدون دیتابیس، گالری/ادیتور مثل قبل کار می‌کند (fallback). با دیتابیس نصب‌شده، بک‌اند + پنل ادمین + پنل کاربری در دسترس‌اند.
+
+---
+
 ## 2026-11-29 — DeepSeek Harness — درخواست کاربر: محو شدن نرم (گرادیانی) هنگام تمرکز روی ناحیه
 
 ### مشکل

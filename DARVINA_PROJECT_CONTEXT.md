@@ -52,6 +52,15 @@ src/ink.js               متریال جوهر (هم‌خانواده با پو�
 src/studio.js            نور سه‌نقطه + محیط PMREM پروسیجرال
 src/idle-motion.js       کلیپ «ایستادن آرام» از روی idle
 src/retarget.js          انتقال ریگ (retarget) برای انیمیشن‌ها
+src/api-client.js        کلاینت API (خودکار CSRF) — پنل‌ها/گالری/ادیتور
+src/web-utils.js         ابزارهای UI مشترک (el/esc/toast/faNum/…)
+src/panels.css           استایل مشترک پنل ادمین/کاربری/سایت
+src/db-catalog.js        کاتالوگ دیتابیس برای گالری (fallback به مسیر قبلی)
+admin/                   پنل ادمین (RTL فارسی، بدون build)
+account/                 پنل کاربری (RTL فارسی، بدون build)
+site/                    صفحه‌ی اطلاعات/تماس (از content_items)
+api/                     بک‌اند PHP + MySQL (auth/CRUD/install/backup/...)
+schema.sql               اسکیمای MySQL (نصب با api/install.php)
 vendor/                  کپی محلی three + addons
 ```
 
@@ -71,6 +80,17 @@ vendor/                  کپی محلی three + addons
 - **timeout مدل ۲۵ ثانیه** + fallback مانکن (جدید) تا پیش‌نمایش هیچ‌وقت بی‌نهایت منتظر نماند.
 - **WebGL guard**: اگر ساخت رندرر شکست بخورد، `app:model-error` صادر و دکمه تلاش دوباره نشان داده می‌شود (جدید).
 - **نرمال‌سازی فارسی جست‌وجو** در پک محلی: ی/ي، ک/ك، نیم‌فاصله، همزه + نگاشت کلیدواژه (جدید).
+
+## بک‌اند، پنل ادمین و پنل کاربری (از 2026-12-04)
+
+- **بک‌اند**: PHP + PDO/MySQL در `api/`؛ همه‌ی پاسخ‌ها JSON با قالب `{ok,data}|{ok:false,error}`.
+- **نشست/امنیت**: PHP session (`HttpOnly`, `SameSite=Lax`, Secure در HTTPS)، `password_hash`، توکن CSRF برای همه‌ی درخواست‌های تغییردهنده (کلاینت `src/api-client.js` خودش می‌گیرد)، محدودیت تلاش ورود، آپلود امن تصویر.
+- **نصب**: `api/install.php` → ساخت `api/config.local.php` + جدول‌ها از `schema.sql` + ادمین اول + داده‌ی اولیه؛ پس از نصب باید حذف شود.
+- **پنل ادمین** (`admin/`): داشبورد، طرح‌ها، دسته‌بندی‌ها، تنظیمات، کاربران، درخواست‌ها، محتوا، آمار، پشتیبان‌گیری. درگاه ورود با `role=admin`.
+- **پنل کاربری** (`account/`): ثبت‌نام/ورود، پروفایل، «طرح‌های من» (صحنه‌ی ادیتور)، علاقه‌مندی‌ها، درخواست‌ها و پیگیری.
+- **جریان داده‌ی گالری**: اول `api/catalog.php` (دیتابیس)؛ اگر در دسترس/دارای داده نبود → مسیر قبلی (cliparts_search + uploads-list.php + پک همراه). قفل رنگ اول از `api/settings.php` و سپس fallback به `tattoo_panel`.
+- **ذخیره/بازخوانی صحنه**: ادیتور صحنه را به JSON (پوست/دوربین/تتوها) + بندانگشتی canvas ذخیره می‌کند؛ با `index.html#saved=ID` یا `window.__apptatoo.loadScene` بازسازی می‌شود.
+- **قاعده برای عامل‌ها**: هر endpoint صفحه‌ی خودش را دارد (`?action=...`)؛ همه‌ی کلاینت‌ها فقط از `src/api-client.js` کار می‌کنند؛ نسخه‌بندی ماژول‌های `index.html` با `?v=N` همچنان الزامی است.
 
 ## نکته‌ی فنی برای عامل‌های دیگر
 

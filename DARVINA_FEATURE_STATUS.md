@@ -30,6 +30,25 @@
 | پروکسی تصاویر + امنیت | uploads-image.php | ✅ COMPLETED (TLS+هدر ایمن) |
 | جست‌وجوی Openverse | openverse.js | ❌ حذف شد (کد مرده، 2026-11-29) |
 
+## پنل‌ها و بک‌اند (از 2026-12-04)
+
+| ویژگی | فایل‌ها | وضعیت |
+|---|---|---|
+| بک‌اند PHP+MySQL (نشست/CSRF/auth) | api/helpers.php, api/auth.php, api/db.php | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| نصب‌کننده‌ی وب + schema.sql | api/install.php, schema.sql | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| مدیریت طرح‌ها و دسته‌بندی‌ها | api/designs.php, api/categories.php, admin/js/designs.js | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| تنظیمات پنل (قفل رنگی و…) | api/settings.php, admin/js/settings.js | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| مدیریت کاربران/مشتریان | api/auth.php, admin/js/users.js | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| درخواست‌ها و رزرو نوبت | api/requests.php, admin/js/requests.js, account/js/my-requests.js | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| محتوای سایت | api/content.php, admin/js/content.js, site/ | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| آمار و گزارش | api/stats.php, admin/js/stats.js, api/track.php | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| پشتیبان‌گیری/بازیابی | api/backup.php, admin/js/backup.js | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| ثبت‌نام/ورود/پروفایل | api/auth.php, account/js/account.js, profile.js | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| ذخیره/بازخوانی صحنه‌ی ادیتور | api/saved-designs.php, src/main.js, account/js/my-designs.js | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| علاقه‌مندی‌ها | api/favorites.php, account/js/favorites.js, src/gallery.js | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| کاتالوگ دیتابیس در گالری (fallback) | api/catalog.php, src/db-catalog.js, src/gallery.js | ✅ COMPLETED (کد) / ⚪ UNVERIFIED (اجرا) |
+| ابزار QA | tools/check_php.py, tests/api.sh, LOCAL_SETUP.md | ✅ COMPLETED |
+
 ## کارهای انجام‌شده در این فاز
 
 - timeout بارگذاری مدل (۲۵ ثانیه) + fallback مانکن با پیام روشن.

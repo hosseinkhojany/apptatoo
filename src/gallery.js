@@ -10,6 +10,9 @@
 import { loadLocalPack, getItems, addItem, subscribe } from './tattoo-library.js?v=5';
 import { prepareTattooImage, fileToDataURL } from './tattoo-source.js';
 import { uploadUrl } from './uploads-config.js?v=2';
+import { api } from './api-client.js?v=1';
+import { fetchCatalog } from './db-catalog.js?v=1';
+import { toast } from './web-utils.js?v=1';
 
 const screenGallery = document.getElementById('screen-gallery');
 const screenEditor = document.getElementById('screen-editor');
@@ -42,6 +45,13 @@ let currentCategory = '';
 let currentText = '';
 let catalogPage = 1;
 let catalogToken = 0;
+
+// کاتالوگ دیتابیس (پنل ادمین)؛ وقتی در دسترس است، مرجع اصلی گالری می‌شود وگرنه مسیر قبلی برقرار می‌ماند.
+let dbCategories = null;
+let dbActive = false;
+let dbPage = 1;
+let dbHasMore = false;
+let loggedInUser = null;
 
 window.addEventListener('app:model-ready', () => {
   modelReady = true;
@@ -98,6 +108,27 @@ function setMessage(text) {
   msgEl.textContent = text || '';
 }
 
+// ردیف «ورود / حساب کاربری» و «اطلاعات و تماس» بالای گالری
+async function refreshAccountChip() {
+  const box = document.getElementById('gallery-user');
+  if (!box) return;
+  try {
+    loggedInUser = await api('auth.php?action=me');
+  } catch {
+    loggedInUser = null;
+  }
+  box.replaceChildren();
+  const acct = document.createElement('a');
+  acct.className = 'u-link';
+  acct.href = 'account/';
+  acct.textContent = loggedInUser ? 'حساب من: ' + loggedInUser.name : 'ورود / حساب کاربری';
+  const info = document.createElement('a');
+  info.className = 'u-link';
+  info.href = 'site/';
+  info.textContent = 'اطلاعات و تماس';
+  box.append(acct, info);
+}
+
 function makeCard(item) {
   const card = document.createElement('figure');
   card.className = 'g-card' + (selected && selected.id === item.id ? ' selected' : '');
@@ -137,6 +168,26 @@ function makeCard(item) {
     });
     setLabel();
     card.appendChild(toggle);
+  }
+
+  // علاقه‌مندی (فقط طرح‌های دیتابیس و وقتی وارد شده‌اید)
+  if (loggedInUser && item.design_id) {
+    const heart = document.createElement('button');
+    heart.type = 'button';
+    heart.className = 'heart-btn';
+    heart.textContent = '♡';
+    heart.title = 'افزودن به علاقه‌مندی‌ها';
+    heart.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      try {
+        const r = await api('favorites.php?action=toggle', { json: { design_id: item.design_id } });
+        heart.textContent = r && r.fav ? '♥' : '♡';
+        heart.classList.toggle('on', Boolean(r && r.fav));
+      } catch (err) {
+        toast((err && err.message) || 'خطا در علاقه‌مندی', true);
+      }
+    });
+    card.appendChild(heart);
   }
   return card;
 }
@@ -360,8 +411,66 @@ async function appendUploads(reset, exclude) {
 }
 
 function showReady() {
-  if (currentCategory === BUNDLED) renderBundled();
-  else loadCatalog(true);
+  if (currentCategory === BUNDLED) {
+    renderBundled();
+    return;
+  }
+  catalogDb(1);
+}
+
+// مسیر دیتابیس: اگر دیتابیس نصب و دارای دسته/طرح باشد، گالری از آن پر می‌شود.
+// در غیر این صورت (در دسترس نبودن/خالی بودن) به مسیر قبلی (ریموت + uploads + پک) برمی‌گردد.
+async function catalogDb(page) {
+  if (page < 1) page = 1;
+  clearGrid();
+  setMessage('در حال بارگذاری...');
+  const catSel = currentCategory.startsWith('cat:') ? Number(currentCategory.slice(4)) : 0;
+  let res = null;
+  try {
+    res = await fetchCatalog({
+      category_id: catSel || 0,
+      color_type: activeTab === 'color' ? 'color' : 'bw',
+      q: currentText,
+      page,
+    });
+  } catch {
+    res = null;
+  }
+
+  const authoritative = res && res.available
+    && (res.items.length > 0 || (res.categories && res.categories.groups.length > 0));
+
+  if (authoritative) {
+    dbActive = true;
+    dbCategories = res.categories;
+    dbPage = page;
+    dbHasMore = res.hasMore;
+    fillCategories();
+    if (page === 1) clearGrid();
+    const oldMore = document.getElementById('gallery-more');
+    if (oldMore) oldMore.remove();
+    for (const item of res.items) gridEl.appendChild(makeCard(item));
+    if (res.items.length === 0) {
+      setMessage(currentText
+        ? 'طرحی مطابق جست‌وجو در طرح‌های سایت پیدا نشد.'
+        : 'طرحی در این دسته ثبت نشده است. از پنل ادمین می‌توانید طرح اضافه کنید.');
+    }
+    if (res.hasMore) {
+      const more = document.createElement('button');
+      more.id = 'gallery-more';
+      more.type = 'button';
+      more.textContent = 'نمایش طرح‌های بیشتر';
+      more.addEventListener('click', () => catalogDb(dbPage + 1));
+      gridEl.appendChild(more);
+    }
+    return;
+  }
+
+  // fallback به منبع قبلی
+  dbActive = false;
+  dbCategories = null;
+  fillCategories();
+  loadCatalog(true);
 }
 
 function isTattooGroup(group) {
@@ -370,7 +479,7 @@ function isTattooGroup(group) {
 
 function fillCategories() {
   const tattooMode = activeTab !== 'color';
-  const data = categoryData;
+  const data = dbCategories || categoryData;
   categorySelect.replaceChildren();
   const placeholder = document.createElement('option');
   placeholder.value = '';
@@ -383,7 +492,7 @@ function fillCategories() {
     categorySelect.appendChild(bundled);
   }
   const uncategorized = Number(data && data.uncategorized) || 0;
-  if (!tattooMode && uncategorized > 0) {
+  if (!dbCategories && !tattooMode && uncategorized > 0) {
     const opt = document.createElement('option');
     opt.value = '__none__';
     opt.textContent = 'بدون زیر‌دسته (' + uncategorized + ')';
@@ -396,7 +505,7 @@ function fillCategories() {
     box.label = group.title || '';
     for (const tag of group.tags || []) {
       const opt = document.createElement('option');
-      opt.value = tag.title;
+      opt.value = dbCategories && tag.id != null ? 'cat:' + tag.id : tag.title;
       opt.textContent = tag.title + ' (' + (Number(tag.count) || 0) + ')';
       box.appendChild(opt);
     }
@@ -427,6 +536,17 @@ function applyLockState() {
 }
 
 async function loadPanelLock() {
+  // اول از تنظیمات دیتابیس (پنل ادمین)؛ اگر در دسترس نبود از پنل قدیمی هم‌مبدأ
+  try {
+    const s = await api('settings.php?action=get');
+    if (s && s.color_locked !== undefined) {
+      colorLocked = s.color_locked !== '0' && s.color_locked !== 0 && s.color_locked !== false;
+      applyLockState();
+      return;
+    }
+  } catch {
+    // به‌سوی fallback
+  }
   try {
     const res = await fetch('/index.php/controller_api/tattoo_panel', { cache: 'no-store' });
     const data = await res.json();
@@ -593,6 +713,7 @@ subscribe(() => {
 });
 
 await loadLocalPack();
+await refreshAccountChip();
 await Promise.all([loadCategories(), loadPanelLock()]);
 showTab('tattoo');
 updateApplyBtn();

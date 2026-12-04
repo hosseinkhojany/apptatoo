@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>پنل مدیریت داروینا</title>
+  <script>window.__API = new URL('api/', new URL('../', document.baseURI)).href;</script>
+  <link rel="stylesheet" href="../src/panels.css?v=1" />
+  <style>
+    .login-box { max-width: 420px; margin: 12vh auto 0; }
+    .login-box h2 { font-size: 16px; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+  <div id="app" class="layout">
+    <div id="gate"></div>
+    <div id="shell" hidden>
+      <header class="topbar">
+        <div>
+          <h1>پنل مدیریت داروینا</h1>
+          <div class="sub" id="me-label"></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <a class="btn btn-ghost" href="../index.html" style="font-size:12px">‹ گالری</a>
+          <button id="logout-btn" class="btn btn-ghost">خروج</button>
+        </div>
+      </header>
+      <nav id="tabs" class="nav"></nav>
+      <main id="view" class="view"></main>
+    </div>
+  </div>
+
+  <script type="module" src="./js/admin.js?v=1"></script>
+</body>
+</html>

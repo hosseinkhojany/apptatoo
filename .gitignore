@@ -1,0 +1,7 @@
+# تنظیمات محلی (تولید نصب‌کننده)
+api/config.local.php
+
+# لاگ و فایل‌های موقت
+*.log
+.DS_Store
+Thumbs.db

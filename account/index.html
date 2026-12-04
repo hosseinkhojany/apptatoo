@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>حساب کاربری داروینا</title>
+  <script>window.__API = new URL('api/', new URL('../', document.baseURI)).href;</script>
+  <link rel="stylesheet" href="../src/panels.css?v=1" />
+  <style>
+    .auth-box { max-width: 460px; margin: 10vh auto 0; }
+    .auth-box h2 { font-size: 16px; margin-bottom: 14px; }
+    .auth-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .auth-tabs button { flex: 1; padding: 10px; border: 1px solid #343945; border-radius: 10px; background: #262a33; color: #c3c9d6; font-size: 13px; cursor: pointer; }
+    .auth-tabs button.active { background: #3d4d75; border-color: #5b7fd4; color: #fff; }
+  </style>
+</head>
+<body>
+  <div id="app" class="layout">
+    <div id="gate"></div>
+    <div id="shell" hidden>
+      <header class="topbar">
+        <div>
+          <h1>حساب کاربری داروینا</h1>
+          <div class="sub" id="me-label"></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <a class="btn btn-ghost" href="../index.html" style="font-size:12px">‹ گالری</a>
+          <button id="logout-btn" class="btn btn-ghost">خروج</button>
+        </div>
+      </header>
+      <nav id="tabs" class="nav"></nav>
+      <main id="view" class="view"></main>
+    </div>
+  </div>
+
+  <script type="module" src="./js/account.js?v=1"></script>
+</body>
+</html>

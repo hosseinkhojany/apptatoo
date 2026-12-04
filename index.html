@@ -398,6 +398,26 @@
     #model-retry-btn:hover { background: #844141; }
     #model-retry-btn[hidden] { display: none; }
 
+    /* ==================== ردیف حساب/ورود در گالری + علاقه‌مندی ==================== */
+    .gallery-user { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .gallery-user .u-link {
+      color: #dfe6ff; text-decoration: none; font-size: 12px;
+      border: 1px solid #3d4553; border-radius: 999px; background: #262a33; padding: 6px 14px;
+    }
+    .gallery-user .u-link:hover { border-color: #5b7fd4; color: #fff; }
+    .heart-btn {
+      position: absolute; bottom: 8px; left: 8px; z-index: 2; width: 30px; height: 30px;
+      border: none; border-radius: 999px; background: rgba(20, 22, 28, 0.78);
+      color: #fff; font-size: 15px; cursor: pointer;
+    }
+    .heart-btn.on { color: #ff6b6b; }
+    #save-scene-btn {
+      width: 100%; padding: 10px; border: none; border-radius: 10px;
+      background: #2f5a3a; color: #c9f0d2; font-size: 14px; cursor: pointer; margin-bottom: 12px;
+    }
+    #save-scene-btn:hover { background: #3a6b49; }
+    #save-scene-btn:disabled { opacity: .5; cursor: default; }
+
     /* ==================== موبایل: پنل به‌صورت شیت پایین ==================== */
     @media (max-width: 860px) {
       #screen-editor { flex-direction: column; }
@@ -477,6 +497,8 @@
 
       <button id="back-to-gallery" type="button">‹ بازگشت به گالری طرح‌ها</button>
 
+      <button id="save-scene-btn" type="button">ذخیرهٔ طرح (نیازمند ورود)</button>
+
       <h2>طرح‌های تتو</h2>
       <div id="tattoo-list"></div>
 
@@ -543,6 +565,7 @@
   <!-- ---------- صفحه اول: گالری انتخاب طرح ---------- -->
   <div id="screen-gallery">
     <header id="gallery-head">
+      <div id="gallery-user" class="gallery-user"></div>
       <h1>طرح تتو را انتخاب کنید</h1>
       <p>تب تتو طرح‌های سیاه و سفید است. تب طرح‌های رنگی قفل است، مگر اینکه از صفحه تنظیمات پنل تتو باز شود. می‌توانید عکس خودتان را هم بفرستید.</p>
       <div id="tabs">
@@ -588,7 +611,8 @@
       }
     }
   </script>
-  <script type="module" src="./src/gallery.js?v=10"></script>
-  <script type="module" src="./src/main.js?v=11"></script>
+  <script>window.__API = new URL('api/', document.baseURI).href;</script>
+  <script type="module" src="./src/gallery.js?v=13"></script>
+  <script type="module" src="./src/main.js?v=13"></script>
 </body>
 </html>

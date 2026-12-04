@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>داروینا — اطلاعات و تماس</title>
+  <script>window.__API = new URL('api/', new URL('../', document.baseURI)).href;</script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Tahoma, "Segoe UI", sans-serif;
+      background: #1b1e25; color: #e8e9ec; line-height: 1.9;
+      padding: 20px 14px 60px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    header.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
+    header.top h1 { font-size: 20px; }
+    header.top a {
+      color: #7ea2ff; text-decoration: none; font-size: 13px;
+      border: 1px solid #3d4553; border-radius: 10px; padding: 8px 14px; background: #262a33;
+    }
+    section { margin-bottom: 26px; }
+    section h2 { font-size: 15px; color: #aab0bd; margin-bottom: 12px; border-inline-start: 3px solid #5b7fd4; padding-inline-start: 10px; }
+    .card { background: #262a33; border: 1px solid #343945; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+    .card h3 { font-size: 14px; color: #dfe6ff; margin-bottom: 6px; }
+    .card p { font-size: 13px; color: #c3c9d6; white-space: pre-line; }
+    .msg { padding: 26px 10px; text-align: center; color: #8f97a6; font-size: 13px; }
+    .toolbar { margin-bottom: 18px; }
+    .toolbar a, .toolbar button {
+      display: inline-block; margin-inline-end: 8px; margin-bottom: 8px;
+      color: #dfe6ff; text-decoration: none; font-size: 13px; font-family: inherit;
+      border: 1px solid #3d4553; border-radius: 10px; padding: 9px 16px; background: #2f3744; cursor: pointer;
+    }
+    .toolbar .primary { background: #5b7fd4; border-color: #5b7fd4; color: #fff; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 id="site-title">داروینا</h1>
+    <a href="../index.html">‹ پیش‌نمایش تتو</a>
+  </header>
+
+  <div class="toolbar">
+    <a href="../account/" class="primary">ورود / حساب کاربری</a>
+  </div>
+
+  <div id="content" class="msg">در حال بارگذاری…</div>
+</div>
+
+<div id="foot" style="max-width:760px;margin:30px auto 0;text-align:center;font-size:12px;color:#6b7280"></div>
+
+<script type="module">
+  import { api } from '../src/api-client.js?v=1';
+
+  const TYPE_FA = { price: 'تعرفه‌ها', portfolio: 'نمونه‌کارها', faq: 'پرسش‌های پرتکرار', contact: 'تماس با ما', site: 'درباره‌ی استودیو' };
+  const ORDER = ['site', 'price', 'portfolio', 'faq', 'contact'];
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+  async function load() {
+    const root = document.getElementById('content');
+    root.innerHTML = '';
+    let items = [];
+    let settings = {};
+    try {
+      items = (await api('content.php?action=list')) || [];
+    } catch { /* بدون دیتابیس */ }
+    try {
+      settings = (await api('settings.php?action=get')) || {};
+    } catch { /* ignore */ }
+
+    if (settings.site_name) document.getElementById('site-title').textContent = settings.site_name;
+
+    if (!items.length) {
+      root.textContent = 'محتوایی ثبت نشده است.';
+      return;
+    }
+    const byType = {};
+    for (const it of items) (byType[it.ctype] = byType[it.ctype] || []).push(it);
+
+    const sortedTypes = ORDER.filter((t) => byType[t] && byType[t].length);
+    for (const t of sortedTypes) {
+      const sec = document.createElement('section');
+      const h = document.createElement('h2');
+      h.textContent = TYPE_FA[t] || t;
+      sec.appendChild(h);
+      for (const it of byType[t]) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        if (it.title) {
+          const h3 = document.createElement('h3');
+          h3.textContent = it.title;
+          card.appendChild(h3);
+        }
+        if (it.body) {
+          const p = document.createElement('p');
+          p.innerHTML = esc(it.body).replace(/\n/g, '<br>');
+          card.appendChild(p);
+        }
+        sec.appendChild(card);
+      }
+      root.appendChild(sec);
+    }
+  }
+
+  load();
+</script>
+</body>
+</html>
