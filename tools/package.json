@@ -1,0 +1,14 @@
+{
+  "name": "darvina-asset-tools",
+  "private": true,
+  "description": "Developer-only tools that build the 3D bodies and the sample designs. Never uploaded to the host.",
+  "type": "module",
+  "scripts": {
+    "bodies:fetch": "node body-builder/fetch.mjs",
+    "bodies": "node body-builder/build.mjs",
+    "designs": "node designs/build.mjs"
+  },
+  "dependencies": {
+    "sharp": "0.35.6"
+  }
+}

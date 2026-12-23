@@ -1,0 +1,82 @@
+{
+  "about": "Pinned CC0 1.0 source files for the Darvina bodies. fetch.mjs refuses any file whose SHA-256 differs.",
+  "mpfb": {
+    "repo": "makehumancommunity/mpfb2",
+    "commit": "30c159e4632ce72a6c0c6ec9650987cf432608cc",
+    "licence": "CC0-1.0 (LICENSE.md, section C: bundled assets)",
+    "files": [
+      "3dobjs/base.obj",
+      "rigs/standard/rig.mixamo.json",
+      "rigs/standard/weights.mixamo.json",
+      "targets/macrodetails/caucasian-male-young.target.gz",
+      "targets/macrodetails/asian-male-young.target.gz",
+      "targets/macrodetails/universal-male-young-maxmuscle-averageweight.target.gz",
+      "targets/macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions.target.gz",
+      "targets/macrodetails/proportions/male-young-maxmuscle-averageweight-idealproportions.target.gz",
+      "targets/macrodetails/caucasian-female-young.target.gz",
+      "targets/macrodetails/asian-female-young.target.gz",
+      "targets/macrodetails/universal-female-young-maxmuscle-averageweight.target.gz",
+      "targets/macrodetails/proportions/female-young-averagemuscle-averageweight-idealproportions.target.gz",
+      "targets/macrodetails/proportions/female-young-maxmuscle-averageweight-idealproportions.target.gz"
+    ]
+  },
+  "packs": [
+    {
+      "url": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+      "licence": "CC0-1.0",
+      "files": [
+        "skins/young_caucasian_male/young_lightskinned_male_diffuse.png",
+        "skins/young_caucasian_female/young_lightskinned_female_diffuse.png",
+        "hair/short02/short02.obj",
+        "hair/short02/short02.mhclo",
+        "hair/short02/short02_diffuse.png",
+        "hair/ponytail01/ponytail01.obj",
+        "hair/ponytail01/ponytail01.mhclo",
+        "hair/ponytail01/ponytail01_diffuse.png",
+        "eyebrows/eyebrow001/eyebrow001.obj",
+        "eyebrows/eyebrow001/eyebrow001.mhclo",
+        "eyebrows/eyebrow001/eyebrow001.png",
+        "eyelashes/eyelashes02/eyelashes02.obj",
+        "eyelashes/eyelashes02/eyelashes02.mhclo",
+        "eyelashes/eyelashes02/eyelashes02.png"
+      ]
+    },
+    {
+      "url": "https://files.makehumancommunity.org/asset_packs/skins02/skins02_cc0.zip",
+      "licence": "CC0-1.0 (author: Mindfront)",
+      "files": [
+        "skins/mindfront_aksel_skin/Aksel_Skin_NRM.png"
+      ]
+    }
+  ],
+  "sha256": {
+    "targets/macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions.target.gz": "b6cccc61b5f5af2e7c668b0a18013e5f3fa8ff082bf8513dcb9578c41275baeb",
+    "rigs/standard/rig.mixamo.json": "a4fac2c92abc0876e811d259c8bf1c26a49040bbbcf2155cfadbcac443c6a044",
+    "targets/macrodetails/proportions/male-young-maxmuscle-averageweight-idealproportions.target.gz": "6a6dee42f9acddd3cf4c29eb498757e4cde1b694ade455298d38ee56dbe7f25a",
+    "targets/macrodetails/universal-female-young-maxmuscle-averageweight.target.gz": "b1b77fc23f47ebe4a47b14651aadcedf44b2d9c2a1323fbda396952b98632627",
+    "targets/macrodetails/caucasian-female-young.target.gz": "e9d6212373ac5f1e2c596fa145e363385f4d169c3c6c88ede3bab93b681af041",
+    "targets/macrodetails/universal-male-young-maxmuscle-averageweight.target.gz": "833caafc302bd9306de494f32ee1bc51d3a2e6641183329b031ac06ef0f4277e",
+    "targets/macrodetails/proportions/female-young-maxmuscle-averageweight-idealproportions.target.gz": "e4e31e7453be628a0ee319889f516388e6ba19b153f954efd89cae8ea7aa3ebe",
+    "targets/macrodetails/proportions/female-young-averagemuscle-averageweight-idealproportions.target.gz": "e23ce571fde4469264a520c5631f19b8a75f20a2bb0a56d315ca7fbeb683d19f",
+    "targets/macrodetails/asian-male-young.target.gz": "0928ed8b9f08f60afb9884cf9e9f33a939ed3a85d7f136de9ccc88a76981d6d7",
+    "targets/macrodetails/asian-female-young.target.gz": "ee17da733288434e5b6fa120497f1fa6e72bf7faad5d694b0431d7275139170d",
+    "targets/macrodetails/caucasian-male-young.target.gz": "ffe69537e53148edff2776204ba48cf3bf1f3cbc72966592c8a562ab80b07333",
+    "rigs/standard/weights.mixamo.json": "4561be4d7c0093d70e3dba4fbacbbbb6d66781573779fb12a0509cefa181b8ae",
+    "3dobjs/base.obj": "8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c",
+    "hair/short02/short02.obj": "48f979114adfa712165a69cc55c45a70831af1fb3cba8e2a89120f0c87407b64",
+    "skins/mindfront_aksel_skin/Aksel_Skin_NRM.png": "2bf3632a4bfb1631d9ae15568c7de5c7254c780e5168f1546827f32d50f5212d",
+    "hair/short02/short02.mhclo": "625736cdb73e6d094df6e5a2df18f371781f1d2cd37b0ae15795c5d7051c3ec2",
+    "hair/ponytail01/ponytail01.obj": "d9f5fe96fbedbc8006220d87aad0e4a33d15286eb6b21f5929661cdc490ebf5a",
+    "hair/ponytail01/ponytail01.mhclo": "97fc50b12bcb3b1c7b33edddd8d427a2604ffb06fe79b31132bf47f82d7afbac",
+    "skins/young_caucasian_male/young_lightskinned_male_diffuse.png": "862a26e335e958b70534cb5f0d7c47ef30ab148a56c42b3e9da969cf76f12963",
+    "hair/short02/short02_diffuse.png": "47fe33831a3929567c733356dd66243116e05df2ace1f884ddca0080b728229f",
+    "eyebrows/eyebrow001/eyebrow001.obj": "88b13146395133f3901715e11706cdfd293e5d6087ad7c5e01efe1485a26b513",
+    "eyebrows/eyebrow001/eyebrow001.mhclo": "54c8892c2ba577f4152d779ce1f20f7cd323beb8cbd9cb701796165c221b4f5b",
+    "eyebrows/eyebrow001/eyebrow001.png": "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+    "eyelashes/eyelashes02/eyelashes02.obj": "331595b4e19a179be1fe603edc58ba6d088ab7898007b7e8321428efcbaf2eba",
+    "eyelashes/eyelashes02/eyelashes02.mhclo": "51b858de6005bf9476035a739a695726b2227b853daf60cbf0f6b5eb9f70628e",
+    "eyelashes/eyelashes02/eyelashes02.png": "6375eb8934d86d49eb2a37589e179614fb557dd92a772ced11e269ad6d72d79d",
+    "skins/young_caucasian_female/young_lightskinned_female_diffuse.png": "b2a6ac8cd4f9febdb447368e29c76cd68410bb66e46d9dcfa2d5f75126eea8fc",
+    "hair/ponytail01/ponytail01_diffuse.png": "dcb364300cac06ce8bef91b2f7c0970baf310898bbdd06b0c6b884ee9306eb97"
+  }
+}
