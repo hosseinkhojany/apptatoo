@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>آزمون دیداری داروینا</title>
+  <style>
+    html, body { height: 100%; margin: 0; background: #14161c; color: #dfe3ec; font: 13px Tahoma, sans-serif; }
+    nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
+    button { background: #2d323d; color: inherit; border: 1px solid #444b59; border-radius: 7px; padding: 6px 10px; cursor: pointer; }
+    button.on { background: #3d4d75; }
+    iframe { width: 100%; height: calc(100% - 50px); border: 0; }
+  </style>
+</head>
+<body>
+  <nav id="nav"></nav>
+  <iframe id="app" src="../../index.html"></iframe>
+  <script type="module">
+    import { scenes, show } from './scenes.js';
+    const nav = document.getElementById('nav');
+    const { contentWindow: win } = document.getElementById('app');
+    let body = 'male';
+    let last = 'body';
+    const run = async () => {
+      nav.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === last || b.dataset.k === body));
+      await show(win, last, body);
+    };
+    const add = (k, label, set) => {
+      const b = document.createElement('button');
+      b.dataset.k = k; b.textContent = label;
+      b.onclick = () => { set(k); run(); };
+      nav.appendChild(b);
+    };
+    add('male', 'مرد', (k) => { body = k; });
+    add('female', 'زن', (k) => { body = k; });
+    for (const k of Object.keys(scenes)) add(k, k, (v) => { last = v; });
+  </script>
+</body>
+</html>
