@@ -1,162 +1,154 @@
-// تولید ریزبافت پوست به‌صورت پروسیجرال (منافذ + دانه‌های ریز + خطوط طبیعی).
-// خروجی یک DataTexture کاشی‌شونده است با این بسته‌بندی:
-//   R,G → نرمالِ جزئیات (رمزگشایی با ‎*2-1‎)
-//   B   → فرورفتگی/کاویتی (۰.۵ یعنی صاف، کمتر یعنی کف منفذ)
-//   A   → لکه‌های کم‌بسامد برای شکستن یکنواختی
-// کل محاسبه با آگاهی از wrap انجام می‌شود تا کاشی بدون درز تکرار شود.
+// ریزبافت پوست به‌صورت پروسیجرال: شبکه‌ی شیارهای ریز، منافذ مو و ناهمواری ملایم.
+// بسته‌بندی کانال‌ها:
+//   R,G → شیب ارتفاع (نرمال جزئیات، رمزگشایی با ‎*2-1‎)
+//   B   → کاویتی (۰.۵ صاف، کمتر یعنی ته شیار یا منفذ)
+//   A   → لکه‌های کم‌بسامد؛ برای یکدست‌نبودن رنگ پوست و جذب جوهر
+// همه‌چیز با آگاهی از wrap ساخته می‌شود تا کاشی بدون درز تکرار شود.
 import * as THREE from 'three';
 
-// هر کاشی تقریباً این مقدار از سطح بدن (به متر) را می‌پوشاند
-export const TILE_METERS = 0.04;
+/** هر کاشی این مقدار از سطح بدن (متر) را می‌پوشاند */
+export const TILE_METERS = 0.024;
 
 function hash2(ix, iy, period, seed) {
-  // نمایه‌ها را مود می‌گیریم تا نویز دقیقاً تناوبی و در نتیجه کاشی‌شونده شود
   const x = ((ix % period) + period) % period;
   const y = ((iy % period) + period) % period;
-  let h = x * 374761393 + y * 668265263 + seed * 1442695040;
-  h = (h ^ (h >> 13)) >>> 0;
-  h = Math.imul(h, 1274126177) >>> 0;
-  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 
 // درون‌یابی کوینتیک: مشتق اول و دوم در گره‌ها صفر است، پس بلوکی به نظر نمی‌رسد
 const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 
 function valueNoise(u, v, period, seed) {
-  const x = u * period;
-  const y = v * period;
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const fx = fade(x - ix);
-  const fy = fade(y - iy);
-  const a = hash2(ix, iy, period, seed);
-  const b = hash2(ix + 1, iy, period, seed);
-  const c = hash2(ix, iy + 1, period, seed);
-  const d = hash2(ix + 1, iy + 1, period, seed);
+  const x = u * period; const y = v * period;
+  const ix = Math.floor(x); const iy = Math.floor(y);
+  const fx = fade(x - ix); const fy = fade(y - iy);
+  const a = hash2(ix, iy, period, seed); const b = hash2(ix + 1, iy, period, seed);
+  const c = hash2(ix, iy + 1, period, seed); const d = hash2(ix + 1, iy + 1, period, seed);
   return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fy;
 }
 
-export function createSkinDetailTexture({ size = 512, poreCells = 64, seed = 1 } = {}) {
-  const h = new Float32Array(size * size);
+/** فاصله تا مرز خانه‌های ورونوی: پوست واقعی به همین شکل با شیارهای ریز به چندضلعی تقسیم شده است */
+function furrow(u, v, period, seed) {
+  const x = u * period; const y = v * period;
+  const ix = Math.floor(x); const iy = Math.floor(y);
+  let f1 = 9; let f2 = 9;
+  for (let j = -1; j <= 1; j++) {
+    for (let i = -1; i <= 1; i++) {
+      const dx = ix + i + 0.15 + 0.7 * hash2(ix + i, iy + j, period, seed) - x;
+      const dy = iy + j + 0.15 + 0.7 * hash2(ix + i, iy + j, period, seed + 1) - y;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+    }
+  }
+  return f2 - f1;
+}
+
+export function createSkinDetailTexture({ size = 512, seed = 7 } = {}) {
   const inv = 1 / size;
-
-  // ۱) دانه‌ی ریز: چند اکتاو نویز تناوبی. تناوب‌ها مقسوم‌علیه size هستند.
-  const octaves = [[16, 0.5], [32, 0.25], [64, 0.125], [128, 0.0625]];
+  const h = new Float32Array(size * size);
+  const pores = 9; // منافذ مو، حدود هر ۲.۷ میلی‌متر یکی
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const u = x * inv;
-      const v = y * inv;
-      let s = 0;
-      for (let o = 0; o < octaves.length; o++) {
-        s += (valueNoise(u, v, octaves[o][0], seed + o) - 0.5) * octaves[o][1];
-      }
-      h[y * size + x] = s;
-    }
-  }
+      const u = x * inv; const v = y * inv;
+      // اعوجاج دامنه تا خطوط شیار مستقیم و ماشینی نباشند
+      const wu = u + (valueNoise(u, v, 12, seed + 3) - 0.5) * 0.035;
+      const wv = v + (valueNoise(u, v, 12, seed + 4) - 0.5) * 0.035;
+      const wide = Math.min(1, furrow(wu, wv, 26, seed) / 0.34); // خانه‌های ~۰.۹ میلی‌متری
+      const thin = Math.min(1, furrow(wu, wv, 54, seed + 9) / 0.42); // خانه‌های ~۰.۴۵ میلی‌متری
+      let height = 0.62 * Math.sqrt(wide) + 0.24 * Math.sqrt(thin) + 0.22 * valueNoise(u, v, 40, seed + 5);
 
-  // ۲) خطوط طبیعی پوست: نویز ریج‌دار با اعوجاج دامنه — همان چیزی که سطح را «پوست» نشان می‌دهد
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = x * inv;
-      const v = y * inv;
-      const wu = u + (valueNoise(u, v, 16, seed + 11) - 0.5) * 0.12;
-      const wv = v + (valueNoise(u, v, 16, seed + 12) - 0.5) * 0.12;
-      const r = 1 - Math.abs(2 * valueNoise(wu - Math.floor(wu), wv - Math.floor(wv), 32, seed + 13) - 1);
-      h[y * size + x] += (r - 0.5) * 0.30;
-    }
-  }
-
-  // ۳) منافذ: شبکه‌ی جیتردار. هر منفذ یک گودی با لبه‌ی کمی برجسته است.
-  const cell = size / poreCells;
-  const cx = new Float32Array(poreCells * poreCells);
-  const cy = new Float32Array(poreCells * poreCells);
-  const cr = new Float32Array(poreCells * poreCells);
-  const cd = new Float32Array(poreCells * poreCells);
-  for (let j = 0; j < poreCells; j++) {
-    for (let i = 0; i < poreCells; i++) {
-      const k = j * poreCells + i;
-      cx[k] = (i + hash2(i, j, poreCells, seed + 21)) * cell;
-      cy[k] = (j + hash2(i, j, poreCells, seed + 22)) * cell;
-      cr[k] = 1.2 + hash2(i, j, poreCells, seed + 23) * 1.8;
-      cd[k] = 0.35 + hash2(i, j, poreCells, seed + 24) * 0.65;
-    }
-  }
-  const half = size * 0.5;
-  const wrapDelta = (d) => (d > half ? d - size : d < -half ? d + size : d);
-  for (let y = 0; y < size; y++) {
-    const j0 = Math.floor(y / cell);
-    for (let x = 0; x < size; x++) {
-      const i0 = Math.floor(x / cell);
-      let acc = 0;
-      for (let dj = -1; dj <= 1; dj++) {
-        for (let di = -1; di <= 1; di++) {
-          const i = ((i0 + di) % poreCells + poreCells) % poreCells;
-          const j = ((j0 + dj) % poreCells + poreCells) % poreCells;
-          const k = j * poreCells + i;
-          const dx = wrapDelta(x - cx[k]);
-          const dy = wrapDelta(y - cy[k]);
-          const d = Math.sqrt(dx * dx + dy * dy);
-          const r = cr[k];
-          if (d < r) {
-            const t = 1 - d / r;
-            acc -= cd[k] * t * t;
-          } else if (d < r * 1.4) {
-            // لبه‌ی کمی برجسته، تا منفذ به‌جای لکه‌ی محو شبیه گودی دیده شود
-            const t = 1 - (d - r) / (r * 0.4);
-            acc += cd[k] * 0.18 * t * t;
-          }
+      const px = u * pores; const py = v * pores;
+      const ix = Math.floor(px); const iy = Math.floor(py);
+      for (let j = -1; j <= 1; j++) {
+        for (let i = -1; i <= 1; i++) {
+          const dx = ix + i + 0.2 + 0.6 * hash2(ix + i, iy + j, pores, seed + 21) - px;
+          const dy = iy + j + 0.2 + 0.6 * hash2(ix + i, iy + j, pores, seed + 22) - py;
+          const r = 0.045 + 0.035 * hash2(ix + i, iy + j, pores, seed + 23);
+          const d = Math.sqrt(dx * dx + dy * dy) / r;
+          if (d < 1) height -= 0.75 * (1 - d * d) * (1 - d * d);
         }
       }
-      h[y * size + x] += acc;
+      h[y * size + x] = height;
     }
   }
 
-  // ۴) نرمال‌سازی به [-1, 1]
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (let i = 0; i < h.length; i++) {
-    if (h[i] < lo) lo = h[i];
-    if (h[i] > hi) hi = h[i];
-  }
-  const span = Math.max(1e-6, hi - lo);
-  for (let i = 0; i < h.length; i++) h[i] = ((h[i] - lo) / span) * 2 - 1;
+  let mean = 0;
+  for (const value of h) mean += value;
+  mean /= h.length;
 
-  // ۵) ارتفاع → نرمال با سوبل wrap-aware، و ۶) بسته‌بندی کانال‌ها
   const data = new Uint8Array(size * size * 4);
-  const at = (x, y) => h[(((y % size) + size) % size) * size + (((x % size) + size) % size)];
-  const K = 2.2;
+  const at = (x, y) => h[((y + size) % size) * size + ((x + size) % size)];
+  const byte = (value) => Math.max(0, Math.min(255, Math.round(value * 255)));
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const tl = at(x - 1, y - 1); const t = at(x, y - 1); const tr = at(x + 1, y - 1);
-      const l = at(x - 1, y); const c = at(x, y); const r = at(x + 1, y);
-      const bl = at(x - 1, y + 1); const b = at(x, y + 1); const br = at(x + 1, y + 1);
-      const gx = (tr + 2 * r + br) - (tl + 2 * l + bl);
-      const gy = (bl + 2 * b + br) - (tl + 2 * t + tr);
-      let nx = -gx * K;
-      let ny = -gy * K;
-      const len = Math.sqrt(nx * nx + ny * ny + 1);
-      nx /= len; ny /= len;
-      const nz = 1 / len;
-      // کاویتی از ارتفاع نرم‌شده (میانگین ۳×۳)
-      const cav = (tl + t + tr + l + c + r + bl + b + br) / 9;
-      const blotch = valueNoise(x * inv, y * inv, 8, seed + 31);
+      const gx = (at(x + 1, y) - at(x - 1, y)) * 1.6;
+      const gy = (at(x, y + 1) - at(x, y - 1)) * 1.6;
+      const u = x * inv; const v = y * inv;
       const o = (y * size + x) * 4;
-      data[o] = Math.round((nx * 0.5 + 0.5) * 255);
-      data[o + 1] = Math.round((ny * 0.5 + 0.5) * 255);
-      data[o + 2] = Math.round(THREE.MathUtils.clamp(cav * 0.5 + 0.5, 0, 1) * 255);
-      data[o + 3] = Math.round(THREE.MathUtils.clamp(blotch, 0, 1) * 255);
-      // nz فقط برای کامل‌بودن محاسبه شد؛ در شیدر از xy بازسازی می‌شود
-      void nz;
+      data[o] = byte(0.5 - gx * 0.5);
+      data[o + 1] = byte(0.5 - gy * 0.5);
+      data[o + 2] = byte(0.5 + (h[y * size + x] - mean) * 0.6);
+      data[o + 3] = byte(0.55 * valueNoise(u, v, 5, seed + 31) + 0.45 * valueNoise(u, v, 11, seed + 32));
     }
   }
 
   const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
-  tex.colorSpace = THREE.NoColorSpace; // حیاتی: رمزگشایی sRGB نرمال را خراب می‌کند
+  tex.colorSpace = THREE.NoColorSpace; // رمزگشایی sRGB نرمال را خراب می‌کند
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * جدول پخش زیرپوستی پیش‌محاسبه (Penner 2011): محور افقی زاویه‌ی نور (NdotL از ‎-۱‎ تا ۱) و محور عمودی خمیدگی.
+ * روی سطح خمیده، نور قرمز از مرز سایه رد می‌شود؛ همان چیزی که پوست را از پلاستیک جدا می‌کند.
+ */
+export const LUT_MAX_CURVATURE = 180; // ‎1/m
+
+export function createScatterLut({ width = 64, height = 16 } = {}) {
+  // نمایه‌ی پخش پوست (d'Eon و Luebke، GPU Gems 3): واریانس به میلی‌متر مربع و وزن هر رنگ
+  const profile = [
+    [0.0064, 0.233, 0.455, 0.649], [0.0484, 0.100, 0.336, 0.344], [0.187, 0.118, 0.198, 0],
+    [0.567, 0.113, 0.007, 0.007], [1.99, 0.358, 0.004, 0], [7.41, 0.078, 0, 0],
+  ];
+  const data = new Uint8Array(width * height * 4);
+  const steps = 40;
+  for (let j = 0; j < height; j++) {
+    const radius = 1000 / Math.max(1, ((j + 0.5) / height) * LUT_MAX_CURVATURE); // میلی‌متر
+    const ring = [];
+    for (let k = 0; k < steps; k++) {
+      // نمونه‌ها نزدیک نقطه فشرده‌ترند، چون بیشتر نور از همان‌جا می‌آید
+      const s = (k + 0.5) / steps; const x = s * s * Math.PI;
+      const d = 2 * radius * Math.sin(x / 2); const width1 = 2 * s * Math.PI / steps;
+      const w = [0, 0, 0];
+      for (const [variance, r, g, b] of profile) {
+        const e = Math.exp(-(d * d) / (2 * variance)) / (2 * Math.PI * variance);
+        w[0] += r * e; w[1] += g * e; w[2] += b * e;
+      }
+      ring.push([x, w.map((value) => value * width1)]);
+    }
+    const total = [0, 1, 2].map((c) => 2 * ring.reduce((sum, [, w]) => sum + w[c], 0));
+    for (let i = 0; i < width; i++) {
+      const theta = Math.acos(Math.min(1, Math.max(-1, ((i + 0.5) / width) * 2 - 1)));
+      const o = (j * width + i) * 4;
+      for (let c = 0; c < 3; c++) {
+        let sum = 0;
+        for (const [x, w] of ring) sum += w[c] * (Math.max(0, Math.cos(theta + x)) + Math.max(0, Math.cos(theta - x)));
+        data[o + c] = Math.round(Math.min(1, sum / total[c]) * 255);
+      }
+      data[o + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   return tex;
 }

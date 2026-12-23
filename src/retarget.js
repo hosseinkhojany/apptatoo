@@ -41,6 +41,48 @@ export function restWorldMap(root) {
   return map;
 }
 
+// استخوان‌هایی که جهت rest آن‌ها باید با ریگ مبدأ یکی شود، و فرزندی که جهت را مشخص می‌کند
+const LIMB_CHILD = [
+  [/^mixamorig(Left|Right)Arm$/, 'ForeArm'], [/^mixamorig(Left|Right)ForeArm$/, 'Hand'], [/^mixamorig(Left|Right)Hand$/, 'HandMiddle1'],
+  [/^mixamorig(Left|Right)UpLeg$/, 'Leg'], [/^mixamorig(Left|Right)Leg$/, 'Foot'],
+  [/^mixamorig(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)([12])$/, null],
+];
+
+/**
+ * مثل restWorldMap، ولی برای ریگی که پوز rest آن A-pose است و کلیپ‌ها از ریگ T-pose می‌آیند: چرخشی را
+ * برمی‌گرداند که هر عضو اگر هم‌جهتِ ریگ مبدأ می‌ایستاد می‌داشت. برای دو ریگ هم‌پوز نتیجه همان restWorldMap است.
+ * @param {THREE.Object3D} srcRoot
+ * @param {THREE.Object3D} dstRoot
+ */
+export function alignedRestMap(srcRoot, dstRoot) {
+  const map = restWorldMap(dstRoot);
+  srcRoot.updateMatrixWorld(true);
+  dstRoot.updateMatrixWorld(true);
+  const at = (root, name) => { const n = root.getObjectByName(name); return n && n.getWorldPosition(new THREE.Vector3()); };
+  const turnOf = (name) => {
+    for (const [re, tail] of LIMB_CHILD) {
+      const m = re.exec(name);
+      if (!m) continue;
+      const child = tail ? 'mixamorig' + m[1] + tail : name.replace(/\d$/, String(Number(m[3]) + 1));
+      const [s0, s1, d0, d1] = [at(srcRoot, name), at(srcRoot, child), at(dstRoot, name), at(dstRoot, child)];
+      if (!s0 || !s1 || !d0 || !d1) return null;
+      return new THREE.Quaternion().setFromUnitVectors(d1.sub(d0).normalize(), s1.sub(s0).normalize());
+    }
+    return null;
+  };
+  const turns = new Map();
+  dstRoot.traverse((node) => {
+    if (!node.isBone) return;
+    let turn = turnOf(node.name);
+    // بند آخر انگشت فرزندی ندارد و هم‌جهتِ بند قبل می‌ماند
+    if (!turn && /Hand(Thumb|Index|Middle|Ring|Pinky)\d$/.test(node.name)) turn = turns.get(node.parent);
+    if (!turn) return;
+    turns.set(node, turn);
+    map.get(node).premultiply(turn);
+  });
+  return map;
+}
+
 /**
  * @param {THREE.AnimationClip} clip کلیپ ریگ مبدأ
  * @param {THREE.Object3D} srcRoot ریشه‌ی صحنه‌ی فایل انیمیشن
@@ -74,32 +116,4 @@ export function retargetClip(clip, srcRoot, dstRoot, restDst) {
   }
 
   return new THREE.AnimationClip(clip.name, clip.duration, tracks);
-}
-
-const SEGMENTS = [
-  ['Hips', 'Head'], ['LeftShoulder', 'LeftHand'], ['RightShoulder', 'RightHand'],
-  ['LeftUpLeg', 'LeftFoot'], ['RightUpLeg', 'RightFoot'], ['LeftArm', 'LeftForeArm'],
-];
-
-// retarget فقط وقتی «تغییرِ قراردادِ محور» است که پوز rest هر دو ریگ از نظر ظاهری یکی باشد.
-// اگر یکی A-pose و دیگری T-pose باشد، همه‌ی کلیپ‌ها با یک انحرافِ ثابتِ ژست پخش می‌شوند که
-// راحت به چشم نمی‌آید. تفاوتِ طولِ اندام‌ها مشکلی نیست و انتظار می‌رود.
-export function checkBindPoseMatch(srcRoot, dstRoot, maxDeg = 12) {
-  const dir = (root, a, b) => {
-    const from = root.getObjectByName('mixamorig' + a);
-    const to = root.getObjectByName('mixamorig' + b);
-    if (!from || !to) return null;
-    root.updateMatrixWorld(true);
-    return to.getWorldPosition(new THREE.Vector3())
-      .sub(from.getWorldPosition(new THREE.Vector3())).normalize();
-  };
-  for (const [a, b] of SEGMENTS) {
-    const ds = dir(srcRoot, a, b);
-    const dd = dir(dstRoot, a, b);
-    if (!ds || !dd) continue;
-    const deg = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(ds.dot(dd), -1, 1)));
-    if (deg > maxDeg) {
-      console.warn(`retarget: پوز rest دو ریگ در ${a}→${b} حدود ${deg.toFixed(1)} درجه فرق دارد`);
-    }
-  }
 }

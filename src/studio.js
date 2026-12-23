@@ -39,13 +39,14 @@ export function buildStudioEnvironment(renderer) {
   );
   envScene.add(shell);
 
-  envScene.add(softbox(3, 4, [-2.2, 2.6, 2.4], [6.0, 5.7, 5.2]));   // کلید
-  envScene.add(softbox(4, 3, [2.6, 1.6, 1.8], [1.4, 1.5, 1.7]));    // پرکننده، خنک‌تر
-  envScene.add(softbox(1.2, 3.5, [0.6, 2.2, -3.2], [3.0, 3.2, 3.6])); // ریم
+  // شدت‌ها طوری تنظیم شده‌اند که پوست روشن در روشن‌ترین نقطه هم به سفیدی نسوزد
+  envScene.add(softbox(3, 4, [-2.2, 2.6, 2.4], [3.4, 3.2, 2.95]));   // کلید
+  envScene.add(softbox(4, 3, [2.6, 1.6, 1.8], [0.85, 0.9, 1.0]));    // پرکننده، خنک‌تر
+  envScene.add(softbox(1.2, 3.5, [0.6, 2.2, -3.2], [1.9, 2.0, 2.25])); // ریم
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(6, 6),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(0.5, 0.45, 0.42) }),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(0.26, 0.235, 0.22) }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.2;
@@ -64,16 +65,16 @@ export function buildStudioEnvironment(renderer) {
 }
 
 export function setupStudioLights(scene) {
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x3a3f4a, 0.35);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x3a3f4a, 0.14);
   scene.add(hemi);
 
   // کلید: از بالا-چپ-جلو، همان جهت سافت‌باکس محیط
-  const key = new THREE.DirectionalLight(0xfff3e8, 2.2);
+  const key = new THREE.DirectionalLight(0xfff3e8, 2.1);
   key.position.set(-2.2, 3.4, 2.6);
   scene.add(key);
   scene.add(key.target);
 
-  const fill = new THREE.DirectionalLight(0xcfd8ff, 0.55);
+  const fill = new THREE.DirectionalLight(0xcfd8ff, 0.3);
   fill.position.set(2.8, 1.6, 2.0);
   scene.add(fill);
 

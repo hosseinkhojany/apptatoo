@@ -1,141 +1,84 @@
-// وصله‌زدن به متریال پوست بدون خراب‌کردن نقشه‌های خود مدل.
-// همه‌چیز از راه onBeforeCompile تزریق می‌شود تا albedo/normal اصلی GLB دست‌نخورده بماند.
+// متریال پوست: رنگ پوست، ریزبافت، پخش زیرپوستی و جوهرِ داخل پوست، همه در یک شیدر.
+// همه‌چیز از راه onBeforeCompile به MeshStandardMaterial تزریق می‌شود تا نقشه‌های خود مدل دست‌نخورده بماند.
 import * as THREE from 'three';
-import { createSkinDetailTexture, TILE_METERS } from './skin-texture.js';
+import { createSkinDetailTexture, createScatterLut, TILE_METERS, LUT_MAX_CURVATURE } from './skin-texture.js?v=2';
+import { toneFilter, DEFAULT_TONE } from './skin-tone.js';
 
-export const SKIN_DEFAULTS = {
-  detailScale: 0.0,
-  roughVar: 0.18,
-  roughBlotch: 0.10,
-  roughBias: 0.0,
-  microAo: 0.35,
-  sssStrength: 0.55,
-  sssWrap: 0.45,
-  sssColor: 0x8f2f22,
-};
+export const SKIN_DEFAULTS = { detailScale: 0.35, sssStrength: 0.75, roughBias: 0 };
 
 // یونیفرم‌های مشترک: یک شیء برای همه‌ی متریال‌های پوست، تا یک اسلایدر همه را تکان دهد
-// نکته: uDetailRepeat اینجا نیست — چگالی UV هر مش فرق دارد (صورت خیلی متراکم‌تر از بدن است)،
-// پس هر متریال uDetailRepeat خودش را دارد.
 export const skinUniforms = {
   uDetailMap: { value: null },
+  uScatterLut: { value: null },
   uDetailScale: { value: SKIN_DEFAULTS.detailScale },
-  uRoughVar: { value: SKIN_DEFAULTS.roughVar },
-  uRoughBlotch: { value: SKIN_DEFAULTS.roughBlotch },
-  uRoughBias: { value: SKIN_DEFAULTS.roughBias },
-  uMicroAo: { value: SKIN_DEFAULTS.microAo },
   uSssStrength: { value: SKIN_DEFAULTS.sssStrength },
-  uSssWrap: { value: SKIN_DEFAULTS.sssWrap },
-  uSssColor: { value: new THREE.Color(SKIN_DEFAULTS.sssColor) },
+  uRoughBias: { value: SKIN_DEFAULTS.roughBias },
+  uTone: { value: new THREE.Vector3(1, 1, 1) },
+  uFocus: { value: 0 },
 };
 
-let detailMap = null;
+const flat = (r, g, b, a) => {
+  const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1, THREE.RGBAFormat);
+  t.needsUpdate = true;
+  return t;
+};
+const NO_INK = flat(255, 255, 255, 0);
+const NO_STATE = flat(0, 0, 0, 255);
 
 export function getSkinDetailMap(renderer) {
-  if (!detailMap) {
-    detailMap = createSkinDetailTexture({ size: 512, poreCells: 64, seed: 7 });
-    if (renderer) detailMap.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    skinUniforms.uDetailMap.value = detailMap;
+  if (!skinUniforms.uDetailMap.value) {
+    const map = createSkinDetailTexture();
+    if (renderer) map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    skinUniforms.uDetailMap.value = map;
+    skinUniforms.uScatterLut.value = createScatterLut();
   }
-  return detailMap;
+  return skinUniforms.uDetailMap.value;
 }
-
-// ---------- قطعه‌های GLSL مشترک (پوست و جوهر از همین‌ها استفاده می‌کنند) ----------
-export const skinChunks = {
-  // فقط xy ذخیره شده؛ z بازسازی می‌شود چون کانال B کاویتی است
-  decode: /* glsl */`
-    vec3 decodeDetailNormal( vec4 t ) {
-      vec2 xy = t.xy * 2.0 - 1.0;
-      return vec3( xy, sqrt( max( 1.0e-4, 1.0 - dot( xy, xy ) ) ) );
-    }
-  `,
-  uniforms: /* glsl */`
-    uniform sampler2D uDetailMap;
-    uniform vec2  uDetailRepeat;
-    uniform float uDetailScale;
-    uniform float uRoughVar;
-    uniform float uRoughBlotch;
-    uniform float uRoughBias;
-    uniform float uMicroAo;
-    uniform float uSssStrength;
-    uniform float uSssWrap;
-    uniform vec3  uSssColor;
-  `,
-  // پخش زیرپوستی: RE_Direct بازتعریف می‌شود، چون در lights_fragment_end دیگر
-  // داده‌ی تک‌تک نورها در دسترس نیست
-  sss: /* glsl */`
-    void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryPosition,
-                         const in vec3 geometryNormal, const in vec3 geometryViewDir,
-                         const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material,
-                         inout ReflectedLight reflectedLight ) {
-      RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir,
-                          geometryClearcoatNormal, material, reflectedLight );
-      float dotNL  = dot( geometryNormal, directLight.direction );
-      float wrapNL = saturate( ( dotNL + uSssWrap ) / ( 1.0 + uSssWrap ) );
-      float sss    = max( 0.0, wrapNL - saturate( dotNL ) );
-      reflectedLight.directDiffuse += directLight.color * material.diffuseColor
-                                    * uSssColor * sss * uSssStrength;
-    }
-    #undef  RE_Direct
-    #define RE_Direct RE_Direct_Skin
-  `,
-};
 
 // ---------- ابزارها ----------
 
-// نسبت «متر بر واحد UV» — تا تراکم منافذ روی هر مدلی از نظر فیزیکی درست دربیاید
-export function estimateMetersPerUv(mesh) {
-  const geo = mesh.geometry;
-  const pos = geo.attributes.position;
-  const uv = geo.attributes.uv;
+/** نسبت «متر بر واحد UV» برای مدل‌هایی که UV جوهر جدا ندارند */
+export function estimateMetersPerUv(mesh, uv = mesh.geometry.attributes.uv) {
+  const { index, attributes: { position: pos } } = mesh.geometry;
   if (!pos || !uv) return 1;
   mesh.updateWorldMatrix(true, false);
   const m = mesh.matrixWorld;
-  const index = geo.index;
   const count = index ? index.count : pos.count;
   const step = Math.max(3, Math.floor(count / 3000) * 3); // نمونه‌برداری؛ روی مدل سنگین ارزان بماند
-  const a = new THREE.Vector3(); const b = new THREE.Vector3(); const c = new THREE.Vector3();
-  const ab = new THREE.Vector3(); const ac = new THREE.Vector3(); const cr = new THREE.Vector3();
-  let worldArea = 0;
-  let uvArea = 0;
+  const p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  let world = 0;
+  let area = 0;
   for (let i = 0; i + 2 < count; i += step) {
-    const i0 = index ? index.getX(i) : i;
-    const i1 = index ? index.getX(i + 1) : i + 1;
-    const i2 = index ? index.getX(i + 2) : i + 2;
-    a.fromBufferAttribute(pos, i0).applyMatrix4(m);
-    b.fromBufferAttribute(pos, i1).applyMatrix4(m);
-    c.fromBufferAttribute(pos, i2).applyMatrix4(m);
-    ab.subVectors(b, a); ac.subVectors(c, a);
-    worldArea += cr.crossVectors(ab, ac).length() * 0.5;
-    const u0 = uv.getX(i0); const v0 = uv.getY(i0);
-    const u1 = uv.getX(i1); const v1 = uv.getY(i1);
-    const u2 = uv.getX(i2); const v2 = uv.getY(i2);
-    uvArea += Math.abs((u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0)) * 0.5;
+    const v = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
+    v.forEach((id, k) => p[k].fromBufferAttribute(pos, id).applyMatrix4(m));
+    world += p[1].sub(p[0]).cross(p[2].sub(p[0])).length() * 0.5;
+    const [x, y] = [v.map((id) => uv.getX(id)), v.map((id) => uv.getY(id))];
+    area += Math.abs((x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])) * 0.5;
   }
-  if (uvArea < 1e-9 || worldArea < 1e-9) return 1;
-  return Math.sqrt(worldArea / uvArea);
+  return area < 1e-9 || world < 1e-9 ? 1 : Math.sqrt(world / area);
 }
 
-// رنگ میانگین بافت پوست — جوهر باید زیر همین رنگ دیده شود
+/** رنگ میانگین بافت پوست در نور خطی */
 export function averageTextureColor(texture) {
   const img = texture && texture.image;
-  if (!img || !img.width) return new THREE.Color(0xd3a184);
+  const fallback = new THREE.Color(0xd3a184);
+  if (!img || !img.width) return fallback;
   try {
     const canvas = document.createElement('canvas');
-    canvas.width = 1;
-    canvas.height = 1;
+    canvas.width = 1; canvas.height = 1;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(img, 0, 0, 1, 1);
     const d = ctx.getImageData(0, 0, 1, 1).data;
     return new THREE.Color().setRGB(d[0] / 255, d[1] / 255, d[2] / 255, THREE.SRGBColorSpace);
   } catch {
-    return new THREE.Color(0xd3a184);
+    return fallback;
   }
 }
 
-const REJECT = /eye|cornea|iris|sclera|lash|brow|hair|teeth|tooth|gum|tongue|nail|cloth|shirt|pant|shoe|sock|dress|glass|lens/i;
+const REJECT = /eye|cornea|iris|sclera|lash|brow|hair|teeth|tooth|gum|tongue|nail|cloth|shirt|pant|shoe|sock|dress|glass|lens|sportswear/i;
 const ACCEPT = /skin|body|head|face|torso|arm|leg|mannequin/i;
 
+/** تشخیص پوست از روی نام، فقط برای مدل‌های ناشناس؛ بدن‌های داروینا خودشان مشخص می‌کنند */
 export function classifySkinMaterial(material, mesh) {
   if (!material || !material.isMeshStandardMaterial) return 'other';
   const name = (material.name || '') + ' ' + ((mesh && mesh.name) || '');
@@ -144,126 +87,215 @@ export function classifySkinMaterial(material, mesh) {
   return 'maybe';
 }
 
-// متریال‌های قدیمی (Phong/Lambert/Basic) به Standard ارتقا می‌یابند تا نقاط تزریق یکی باشد
-export function upgradeToStandard(mesh) {
-  const old = mesh.material;
-  if (!old || old.isMeshStandardMaterial) return old;
-  const next = new THREE.MeshStandardMaterial({
-    name: old.name,
-    color: old.color ? old.color.clone() : new THREE.Color(0xffffff),
-    map: old.map || null,
-    normalMap: old.normalMap || null,
-    side: old.side,
-    transparent: old.transparent,
-    opacity: old.opacity,
-    alphaTest: old.alphaTest,
-    roughness: 0.6,
-    metalness: 0,
+function toStandard(old) {
+  if (old.isMeshStandardMaterial) return old;
+  return new THREE.MeshStandardMaterial({
+    name: old.name, color: old.color ? old.color.clone() : new THREE.Color(0xffffff),
+    map: old.map || null, normalMap: old.normalMap || null, transparent: old.transparent, opacity: old.opacity,
   });
-  if (old.normalScale && next.normalScale) next.normalScale.copy(old.normalScale);
-  mesh.material = next;
-  old.dispose();
-  return next;
 }
 
-const patched = new Set();
+// ---------- شیدر ----------
 
-// ---------- وصله‌ی اصلی ----------
-export function applySkinMaterial(mesh, renderer) {
-  let mat = mesh.material;
-  if (Array.isArray(mat)) return { patched: false };
-  mat = upgradeToStandard(mesh);
-  if (!mat || !mat.isMeshStandardMaterial) return { patched: false };
+const VERTEX_HEAD = /* glsl */`
+  #if defined( SKIN_UV1 ) && ! defined( USE_UV1 )
+    attribute vec2 uv1;
+  #endif
+  #ifdef SKIN_DATA
+    attribute vec4 _skin;
+  #endif
+  #ifdef SKIN_FOCUS
+    attribute float focusFade;
+  #endif
+  varying vec2 vInkUv;
+  varying vec3 vSkinData; // خمیدگی، انسداد محیطی، تمرکز
+`;
 
-  // اصلاح مقادیر پایه: GLB با metallicFactor=0.5 آمده و پوست فلز نیست
+const VERTEX_BODY = /* glsl */`
+  #ifdef SKIN_UV1
+    vInkUv = uv1;
+  #else
+    vInkUv = uv;
+  #endif
+  vSkinData = vec3( 0.12, 1.0, 2.0 );
+  #ifdef SKIN_DATA
+    vSkinData.xy = _skin.xy;
+  #endif
+  #ifdef SKIN_FOCUS
+    vSkinData.z = focusFade;
+  #endif
+  #include <begin_vertex>
+`;
+
+const FRAGMENT_HEAD = /* glsl */`
+  uniform sampler2D uDetailMap;
+  uniform sampler2D uScatterLut;
+  uniform sampler2D uInkMap;
+  uniform sampler2D uInkState;
+  uniform float uDetailRepeat;
+  uniform float uDetailScale;
+  uniform float uSssStrength;
+  uniform float uRoughBias;
+  uniform float uFocus;
+  uniform vec3 uTone;
+  varying vec2 vInkUv;
+  varying vec3 vSkinData;
+  mat3 skinFrame( vec3 eye, vec3 n, vec2 at ) {
+    vec3 q0 = dFdx( eye ); vec3 q1 = dFdy( eye );
+    vec2 st0 = dFdx( at ); vec2 st1 = dFdy( at );
+    vec3 q1perp = cross( q1, n ); vec3 q0perp = cross( n, q0 );
+    vec3 T = q1perp * st0.x + q0perp * st1.x;
+    vec3 B = q1perp * st0.y + q0perp * st1.y;
+    float det = max( dot( T, T ), dot( B, B ) );
+    float s = det == 0.0 ? 0.0 : inversesqrt( det );
+    return mat3( T * s, B * s, n );
+  }
+`;
+
+const ALBEDO = /* glsl */`
+  #include <map_fragment>
+  vec2 skinAt = vInkUv * uDetailRepeat;
+  vec4 skinDetail = texture2D( uDetailMap, skinAt );
+  // پوست یکدست نیست: لکه‌های ملایم چند سانتی‌متری و چند میلی‌متری
+  float skinMottle = 0.6 * texture2D( uDetailMap, skinAt * 0.053 ).a + 0.4 * texture2D( uDetailMap, skinAt * 0.21 ).a;
+  float skinCavity = ( skinDetail.b - 0.5 ) * min( 1.0, uDetailScale * 1.6 );
+  vec3 dermis = diffuseColor.rgb * mix( vec3( 0.95, 0.885, 0.87 ), vec3( 1.045, 1.06, 1.06 ), skinMottle );
+  vec4 ink = texture2D( uInkMap, vInkUv );
+  vec4 inkState = texture2D( uInkState, vInkUv );
+  vec3 inkThrough = ink.rgb * ink.rgb;
+  inkThrough = mix( inkThrough, sqrt( inkThrough ), clamp( - skinCavity * 1.1, 0.0, 0.35 ) ); // ته منفذ جوهر کمتری می‌گیرد
+  dermis *= mix( vec3( 1.0 ), vec3( 1.06, 0.60, 0.55 ), inkState.r );
+  // uTone لایه‌ی رنگدانه‌دار پوست و بالای جوهر است
+  diffuseColor.rgb = uTone * inkThrough * ( dermis + 0.24 * ink.a ) * ( 1.0 + skinCavity * 0.55 );
+`;
+
+const ROUGHNESS = /* glsl */`
+  #include <roughnessmap_fragment>
+  // موی کوتاه و ابرو در خود بافت نقاشی شده‌اند و مثل پوست برق نمی‌زنند
+  roughnessFactor = mix( 0.92, roughnessFactor, smoothstep( 0.02, 0.12, dermis.g ) );
+  roughnessFactor = clamp( roughnessFactor - skinCavity * 0.35 + ( skinMottle - 0.5 ) * 0.16 + uRoughBias - inkState.b * 0.30, 0.1, 1.0 );
+`;
+
+const NORMAL = /* glsl */`
+  #include <normal_fragment_maps>
+  {
+    mat3 frame = skinFrame( - vViewPosition, normalize( vNormal ), vInkUv );
+    vec2 relief = ( skinDetail.rg * 2.0 - 1.0 ) * uDetailScale;
+    // تتوی تازه کمی برجسته است
+    vec3 px = dFdx( - vViewPosition ); vec3 py = dFdy( - vViewPosition );
+    vec3 rx = cross( py, normal ); vec3 ry = cross( normal, px );
+    float area = dot( px, rx );
+    vec3 slope = sign( area ) * ( dFdx( inkState.g ) * rx + dFdy( inkState.g ) * ry ) * 0.00035;
+    normal = normalize( abs( area ) * normal - slope + abs( area ) * ( frame[0] * relief.x + frame[1] * relief.y ) );
+  }
+`;
+
+// RE_Direct بازتعریف می‌شود، چون در lights_fragment_end دیگر داده‌ی تک‌تک نورها در دسترس نیست
+const LIGHTING = /* glsl */`
+  #include <lights_physical_pars_fragment>
+  void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryPosition,
+                       const in vec3 geometryNormal, const in vec3 geometryViewDir,
+                       const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material,
+                       inout ReflectedLight reflectedLight ) {
+    float dotNL = dot( geometryNormal, directLight.direction );
+    float lit = saturate( dotNL );
+    vec3 soft = texture2D( uScatterLut, vec2( dotNL * 0.5 + 0.5, clamp( vSkinData.x * ${(250 / LUT_MAX_CURVATURE).toFixed(3)}, 0.03, 0.97 ) ) ).rgb;
+    reflectedLight.directDiffuse += directLight.color * mix( vec3( lit ), soft, uSssStrength ) * BRDF_Lambert( material.diffuseColor );
+    // پوست دو لایه بازتاب دارد: سطح مات و لایه‌ی نازک چربی
+    PhysicalMaterial oil = material;
+    oil.roughness = max( 0.09, material.roughness * 0.58 );
+    reflectedLight.directSpecular += directLight.color * lit * vSkinData.y * (
+      0.82 * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material )
+      #ifndef SKIN_LITE
+      + 0.18 * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, oil )
+      #endif
+    );
+  }
+  #undef  RE_Direct
+  #define RE_Direct RE_Direct_Skin
+`;
+
+const SPECULAR = /* glsl */`
+  #include <lights_physical_fragment>
+  material.specularColor = vec3( 0.028 ); // ضریب شکست پوست ۱.۴
+`;
+
+const OCCLUSION = /* glsl */`
+  #include <aomap_fragment>
+  // نور داخل فرورفتگی چند بار از پوست رد می‌شود و گرم‌تر برمی‌گردد
+  reflectedLight.indirectDiffuse *= pow( vec3( vSkinData.y ), vec3( 0.62, 0.88, 1.0 ) );
+  reflectedLight.indirectSpecular *= vSkinData.y * vSkinData.y;
+`;
+
+/**
+ * متریال پوست یک بخش بدن. متریال پایه تغییر نمی‌کند.
+ * @param {THREE.Mesh} mesh
+ * @param {{renderer: THREE.WebGLRenderer, lite: boolean, inkMetres?: number, ghost: {base: number, edge: number, power: number}}} opts
+ */
+export function createSkinMaterial(mesh, { renderer, lite, inkMetres, ghost }) {
+  getSkinDetailMap(renderer);
+  const base = toStandard(mesh.material);
+  const mat = base.clone();
   mat.metalness = 0;
-  if (!mat.roughnessMap) mat.roughness = 0.52;
-  mat.envMapIntensity = 1.0;
+  if (!mat.roughnessMap) mat.roughness = 0.5;
   mat.side = THREE.FrontSide;
-  if (mat.isMeshPhysicalMaterial) {
-    mat.ior = 1.4;
-    mat.specularIntensity = 0.5;
-  }
-  mesh.frustumCulled = false; // باکس مش اسکین‌شده با انیمیشن به‌روز نمی‌شود
-
-  if (patched.has(mat)) return { patched: true, material: mat };
-
-  const detail = getSkinDetailMap(renderer);
-  const hasBaseNormal = Boolean(mat.normalMap);
-  if (!hasBaseNormal) {
-    // بدون normalMap، ماتریس TBN در شیدر ساخته نمی‌شود؛ با انتساب نقشه‌ی جزئیات درستش می‌کنیم
-    mat.normalMap = detail;
-    mat.normalScale.set(1, 1);
-  }
-
-  const metersPerUv = estimateMetersPerUv(mesh);
-  const repeat = THREE.MathUtils.clamp(metersPerUv / TILE_METERS, 4, 256);
-  const own = { uDetailRepeat: { value: new THREE.Vector2(repeat, repeat) } };
+  const g = mesh.geometry.attributes;
+  const hasInkUv = Boolean(mesh.userData.inkTile && g.uv1);
+  const own = {
+    uInkMap: { value: NO_INK },
+    uInkState: { value: NO_STATE },
+    uDetailRepeat: { value: (inkMetres || estimateMetersPerUv(mesh)) / TILE_METERS },
+  };
+  mat.defines = { ...mat.defines };
+  if (hasInkUv) mat.defines.SKIN_UV1 = '';
+  if (g._skin) mat.defines.SKIN_DATA = '';
+  if (g.focusFade) mat.defines.SKIN_FOCUS = '';
+  if (lite) mat.defines.SKIN_LITE = '';
   mat.userData.uniforms = own;
-
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, skinUniforms, own);
-
-    shader.fragmentShader = skinChunks.uniforms + skinChunks.decode + shader.fragmentShader;
-
-    // ۱) یک‌بار نمونه‌برداری، درست بعد از map_fragment (قبل از roughnessmap و normal)
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `#include <map_fragment>
-       vec4 skinDetail = texture2D( uDetailMap, vNormalMapUv * uDetailRepeat );`,
-    );
-
-    // ۲) شکستن یکنواختی زبری + انسداد میکروسکوپی داخل منافذ
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <roughnessmap_fragment>',
-      `#include <roughnessmap_fragment>
-       roughnessFactor = clamp( roughnessFactor
-                              + ( skinDetail.z - 0.5 ) * uRoughVar
-                              + ( skinDetail.w - 0.5 ) * uRoughBlotch
-                              + uRoughBias, 0.06, 1.0 );
-       diffuseColor.rgb *= mix( 1.0, skinDetail.z + 0.5, uMicroAo );`,
-    );
-
-    // ۳) نرمالِ جزئیات
-    if (hasBaseNormal) {
-      // ترکیب whiteout در فضای مماس؛ UV جزئیات فقط ضریب اسکالر UV پایه است، پس پایه یکی است
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
-         {
-           vec3 baseT = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
-           baseT.xy *= normalScale;
-           vec3 detT = decodeDetailNormal( skinDetail );
-           vec3 mixedT = normalize( vec3( baseT.xy + detT.xy * uDetailScale, baseT.z * detT.z ) );
-           normal = normalize( tbn * mixedT );
-         }`,
-      );
-    } else {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <normal_fragment_maps>',
-        `{
-           vec3 detT = decodeDetailNormal( skinDetail );
-           normal = normalize( tbn * normalize( vec3( detT.xy * uDetailScale, detT.z ) ) );
-         }`,
-      );
-    }
-
-    // ۴) پخش زیرپوستی
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <lights_physical_pars_fragment>',
-      '#include <lights_physical_pars_fragment>' + skinChunks.sss,
-    );
-
-    mat.userData.shader = shader;
+    shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace('#include <begin_vertex>', VERTEX_BODY);
+    const put = (chunk, code) => { shader.fragmentShader = shader.fragmentShader.replace(`#include <${chunk}>`, code); };
+    put('map_fragment', ALBEDO);
+    put('roughnessmap_fragment', ROUGHNESS);
+    put('normal_fragment_maps', NORMAL);
+    put('lights_physical_pars_fragment', LIGHTING);
+    put('lights_physical_fragment', SPECULAR);
+    put('aomap_fragment', OCCLUSION);
+    // تمرکز روی ناحیه: بخش هدف کامل، بقیه شبح با محوشدن نرم در مرز
+    put('opaque_fragment', /* glsl */`
+      if ( uFocus > 0.5 ) {
+        float dim = mix( ${ghost.base.toFixed(3)}, ${ghost.edge.toFixed(3)}, pow( clamp( vSkinData.z, 0.0, 1.0 ), ${ghost.power.toFixed(3)} ) );
+        diffuseColor.a = mix( dim, 1.0, smoothstep( 1.0, 2.0, vSkinData.z ) );
+      }
+      #include <opaque_fragment>`);
+    shader.fragmentShader = FRAGMENT_HEAD + shader.fragmentShader;
   };
-  // کلید کش باید بین دو حالتِ نرمال فرق کند، وگرنه سه‌جی‌اس برنامه‌ی اشتباه را دوباره استفاده می‌کند
-  mat.customProgramCacheKey = () => 'skin|' + (hasBaseNormal ? 'blend' : 'native');
-  mat.needsUpdate = true;
-  patched.add(mat);
-  return { patched: true, material: mat, metersPerUv };
+  mat.customProgramCacheKey = () => 'darvina-skin';
+  return mat;
+}
+
+/** بافت جوهر یک کاشی را به متریال‌های همان کاشی وصل می‌کند */
+export function setInkMaps(material, { ink, state }) {
+  const u = material.userData.uniforms;
+  u.uInkMap.value = ink || NO_INK;
+  u.uInkState.value = state || NO_STATE;
 }
 
 export function setSkinParam(name, value) {
   const u = skinUniforms['u' + name[0].toUpperCase() + name.slice(1)];
   if (u) u.value = value;
 }
+
+let textureMean = [0.75, 0.5, 0.36];
+let toneId = DEFAULT_TONE;
+
+/** میانگین رنگ بافت بدن فعلی؛ مبنای محاسبه‌ی رنگ پوست */
+export function setSkinMean(mean) { textureMean = mean; setSkinTone(toneId); }
+
+export function setSkinTone(id) {
+  toneId = Number(id) || DEFAULT_TONE;
+  skinUniforms.uTone.value.fromArray(toneFilter(toneId, textureMean));
+}
+
+export const getSkinTone = () => toneId;

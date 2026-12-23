@@ -9,6 +9,7 @@
  * فقط آرایه‌ی ایندکس برای هر ناحیه ساخته می‌شود (حافظه‌ی ناچیز).
  */
 import * as THREE from 'three';
+import { skinUniforms } from './skin.js?v=3';
 
 // میزان دیده‌شدن بقیه‌ی بدن هنگام تمرکز. هر چه کمتر، بقیه نامحسوس‌تر.
 const GHOST_OPACITY = 0.05;
@@ -17,6 +18,10 @@ const GHOST_OPACITY = 0.05;
 const GHOST_EDGE_OPACITY = 0.35;
 // توان افت گرادیان شبح: بزرگ‌تر = افت سریع‌تر از مرکز، کوچک‌تر = محویِ پهن‌تر
 const GHOST_FADE_POW = 1.5;
+/** همین سه عدد در شیدر پوست هم استفاده می‌شود تا تتوها همراه پوست محو شوند */
+export const GHOST = { base: GHOST_OPACITY, edge: GHOST_EDGE_OPACITY, power: GHOST_FADE_POW };
+// مقدار focusFade روی ناحیه‌ی هدف؛ بین ۱ و ۲ مرز نرم است (skin.js)
+const IN_FOCUS = 2;
 
 // ریشه‌ی مدل برای به‌روزرسانی matrixWorld هنگام محاسبه‌ی گرادیان
 let rootNode = null;
@@ -28,7 +33,7 @@ const BONE_REGION_RULES = [
   [/Shoulder|Arm/i, 'arm'],
   [/HeadTop|Head|Neck/i, 'head'],
   [/UpLeg/i, 'thigh'],
-  [/Foot|Toe/i, 'none'],
+  [/Foot|Toe/i, 'foot'],
   [/Leg/i, 'calf'],
   [/Spine|Hips|Pelvis/i, 'chest'],
 ];
@@ -52,6 +57,30 @@ const regionMeshes = [];     // ریشه‌های ناحیه‌ای ساخته�
 let currentFocus = null;
 let prepared = false;
 
+/** پیش از بارگذاری بدن تازه، وضعیت بدن قبلی پاک می‌شود */
+export function clearRegionMeshes() {
+  resetFocus();
+  originals.clear();
+  regionMeshes.length = 0;
+  prepared = false;
+  rootNode = null;
+}
+
+/** بدن‌های داروینا از قبل به ناحیه تقسیم شده‌اند؛ فقط ثبت می‌شوند و نقشه‌ی محوشدن می‌گیرند */
+function registerSplitBody(root) {
+  const fades = new Map(); // مش‌های پوست یک بافر رأس مشترک دارند، پس نقشه هم مشترک است
+  root.traverse((o) => {
+    if (!o.isMesh || !o.userData.region) return;
+    const { position } = o.geometry.attributes;
+    if (!fades.has(position)) {
+      const fade = new THREE.BufferAttribute(new Float32Array(position.count).fill(IN_FOCUS), 1);
+      fades.set(position, fade.setUsage(THREE.DynamicDrawUsage));
+    }
+    o.geometry.setAttribute('focusFade', fades.get(position));
+    regionMeshes.push(o);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // شکستن مش‌ها به نواحی
 // ---------------------------------------------------------------------------
@@ -63,6 +92,13 @@ let prepared = false;
 export function prepareRegionMeshes(root) {
   if (prepared) return regionMeshes.length;
   rootNode = root;
+  let split = false;
+  root.traverse((o) => { if (o.isMesh && o.userData.kind === 'skin') split = true; });
+  if (split) {
+    registerSplitBody(root);
+    prepared = true;
+    return regionMeshes.length;
+  }
 
   const sourceMeshes = [];
   root.traverse((o) => {
@@ -89,7 +125,7 @@ export function prepareRegionMeshes(root) {
     if (!geo.attributes.focusFade) {
       const fade = new THREE.BufferAttribute(new Float32Array(nVerts), 1);
       fade.setUsage(THREE.DynamicDrawUsage);
-      for (let i = 0; i < nVerts; i++) fade.setX(i, 1);
+      for (let i = 0; i < nVerts; i++) fade.setX(i, IN_FOCUS);
       geo.setAttribute('focusFade', fade);
     }
 
@@ -263,72 +299,78 @@ function computeGhostGradient(regionId) {
   return { pivot, maxDist };
 }
 
+const isSkin = (material) => Boolean(material.userData.uniforms && material.userData.uniforms.uInkMap);
+
 export function focusRegion(regionId) {
   currentFocus = regionId;
   if (rootNode) rootNode.updateMatrixWorld(true);
   const { pivot, maxDist } = computeGhostGradient(regionId);
+  skinUniforms.uFocus.value = 1;
 
   const tmp = new THREE.Vector3();
+  const targets = [];
+  const filled = new Set();
   for (const mesh of regionMeshes) {
     if (!mesh.isMesh) continue;
-    if (!originals.has(mesh.uuid)) {
-      originals.set(mesh.uuid, { mat: mesh.material, isGhost: false });
-    }
-    const entry = originals.get(mesh.uuid);
     const isTarget = mesh.userData.region === regionId;
+    if (!originals.has(mesh.uuid)) originals.set(mesh.uuid, { mat: mesh.material, isGhost: false });
+    const entry = originals.get(mesh.uuid);
 
-    if (isTarget) {
-      if (entry.isGhost) {
-        mesh.material = entry.mat;
-        entry.isGhost = false;
-      }
-    } else if (!entry.isGhost) {
+    if (isSkin(entry.mat)) {
+      // پوست متریال خودش را نگه می‌دارد تا تتو هم با همان شفافیت محو شود
+      if (!entry.mat.transparent) { entry.mat.transparent = true; entry.mat.needsUpdate = true; }
+    } else if (isTarget && entry.isGhost) {
+      mesh.material = entry.mat;
+      entry.isGhost = false;
+    } else if (!isTarget && !entry.isGhost) {
       mesh.material = makeGhostMaterial(entry.mat, mesh.geometry);
       entry.isGhost = true;
     }
+    // ناحیه‌ی هدف اول کشیده می‌شود تا شبحِ جلوی آن رویش بنشیند، نه جایش را خالی کند
+    mesh.renderOrder = isTarget ? 0 : 1;
 
-    // به‌روزرسانی نقشه‌ی نرم‌شدن: ناحیه‌ی هدف = ۱ (کامل)، شبح‌ها افت تدریجی از مرکز
-    const fade = mesh.geometry && mesh.geometry.attributes.focusFade;
+    const fade = mesh.geometry.attributes.focusFade;
     if (!fade) continue;
+    if (isTarget) targets.push(mesh);
+    if (filled.has(fade)) continue;
+    filled.add(fade);
     const pos = mesh.geometry.attributes.position;
-    const index = mesh.geometry.index;
-    const n = index ? index.count : pos.count;
-    let touched = false;
-    for (let v = 0; v < n; v++) {
-      const vi = index ? index.getX(v) : v;
-      if (isTarget) {
-        fade.setX(vi, 1);
-      } else {
-        tmp.fromBufferAttribute(pos, vi).applyMatrix4(mesh.matrixWorld);
-        fade.setX(vi, Math.max(0, 1 - tmp.distanceTo(pivot) / maxDist));
-      }
-      touched = true;
+    const { skinIndex, skinWeight } = mesh.geometry.attributes;
+    const inRegion = mesh.isSkinnedMesh ? mesh.skeleton.bones.map((b) => (regionOfBoneName(b.name) === regionId ? 1 : 0)) : null;
+    for (let v = 0; v < pos.count; v++) {
+      tmp.fromBufferAttribute(pos, v).applyMatrix4(mesh.matrixWorld);
+      const ghost = Math.max(0, 1 - tmp.distanceTo(pivot) / maxDist);
+      // سهم استخوان‌های ناحیه در این رأس: در مرز به‌تدریج کم می‌شود، پس مرز نوار نرم است نه خط دندانه‌دار
+      let share = 0;
+      if (inRegion && skinIndex) for (let k = 0; k < 4; k++) share += inRegion[skinIndex.getComponent(v, k)] * skinWeight.getComponent(v, k);
+      fade.array[v] = ghost + (IN_FOCUS - ghost) * THREE.MathUtils.smoothstep(share, 0.12, 0.6);
     }
-    if (touched) fade.needsUpdate = true;
   }
+  // مدل بدون استخوان وزن ندارد؛ خود مش هدف کامل دیده می‌شود
+  for (const mesh of targets) {
+    if (mesh.isSkinnedMesh) continue;
+    const fade = mesh.geometry.attributes.focusFade;
+    const { index } = mesh.geometry;
+    const n = index ? index.count : fade.count;
+    for (let k = 0; k < n; k++) fade.array[index ? index.getX(k) : k] = IN_FOCUS;
+  }
+  for (const fade of filled) fade.needsUpdate = true;
 }
 
 export function resetFocus() {
   currentFocus = null;
+  skinUniforms.uFocus.value = 0;
   for (const mesh of regionMeshes) {
     const entry = originals.get(mesh.uuid);
     if (!entry) continue;
-    if (entry.isGhost) {
+    if (isSkin(entry.mat)) {
+      if (entry.mat.transparent) { entry.mat.transparent = false; entry.mat.needsUpdate = true; }
+    } else if (entry.isGhost) {
+      mesh.material.dispose();
       mesh.material = entry.mat;
       entry.isGhost = false;
     }
-    // نقشه‌ی نرم‌شدن را به حالت کامل برگردان (شبحی در کار نیست)
-    const fade = mesh.geometry && mesh.geometry.attributes.focusFade;
-    if (!fade) continue;
-    const pos = mesh.geometry.attributes.position;
-    const index = mesh.geometry.index;
-    const n = index ? index.count : pos.count;
-    let touched = false;
-    for (let v = 0; v < n; v++) {
-      fade.setX(index ? index.getX(v) : v, 1);
-      touched = true;
-    }
-    if (touched) fade.needsUpdate = true;
+    mesh.renderOrder = 0;
   }
 }
 

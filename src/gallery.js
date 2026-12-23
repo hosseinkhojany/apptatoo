@@ -7,8 +7,8 @@
 //   → 'tattoo:apply'  (این ماژول می‌فرستد)  detail: { item }
 //   ← 'app:model-ready' (main.js می‌فرستد)
 
-import { loadLocalPack, getItems, addItem, subscribe } from './tattoo-library.js?v=5';
-import { prepareTattooImage, fileToDataURL } from './tattoo-source.js';
+import { loadLocalPack, unlockColourPack, getItems, addItem, subscribe } from './tattoo-library.js?v=6';
+import { prepareTattooImage, fileToDataURL } from './tattoo-source.js?v=2';
 import { uploadUrl } from './uploads-config.js?v=2';
 import { api } from './api-client.js?v=2';
 import { fetchCatalog } from './db-catalog.js?v=1';
@@ -136,7 +136,7 @@ function makeCard(item) {
   card.title = item.credit ? item.label + ' — ' + item.credit : item.label;
 
   const img = document.createElement('img');
-  img.src = item.src;
+  img.src = item.thumb || item.src;
   img.alt = item.label;
   img.loading = 'lazy';
   img.addEventListener('error', () => card.remove());
@@ -205,8 +205,9 @@ function clearGrid() {
   if (oldMore) oldMore.remove();
 }
 
+// طرح‌های همراه اپ برای تب فعلی: سیاه‌وسفید یا رنگی
 function bundledItems() {
-  return getItems().filter((item) => item.id.startsWith('local:'));
+  return getItems().filter((item) => item.id.startsWith('local:') && Boolean(item.colour) === (activeTab === 'color'));
 }
 
 // نرمال‌سازی متون فارسی برای جست‌وجوی مطمئن‌تر (ی/ي، ک/ك، نیم‌فاصله، همزه)
@@ -221,32 +222,30 @@ function normalizeFaText(s) {
     .trim();
 }
 
-// کلیدواژه‌های فارسی طرح‌های همراه اپ؛ «گرگ» باید wolf را پیدا کند.
-// کلیدها پس از نرمال‌سازی (نیم‌فاصله→فاصله) مقایسه می‌شوند.
+// کلیدواژه‌های فارسی طرح‌های همراه اپ که در عنوانشان نیست؛ مقدار، بخشی از نام فایل است.
+// کلیدها پس از نرمال‌سازی (نیم‌فاصله→فاصله، آ→ا) مقایسه می‌شوند.
 const FA_KEYWORDS = {
-  'گرگ': ['wolf'],
-  'قطب نما': ['compass'],
-  'رز': ['rose'],
+  'گل': ['rose', 'lotus'],
   'گل رز': ['rose'],
-  'کوی': ['koi'],
-  'کپور': ['koi'],
-  'پرستو': ['swallow'],
-  'خنجر': ['dagger-rose', 'dagger'],
-  'رز و خنجر': ['dagger-rose'],
-  'قبیله ای': ['tribal'],
-  'جمجمه': ['skull'],
-  'اسکلت': ['skull'],
-  'مار': ['snake'],
-  'ماندالا': ['mandala'],
-  'لنگر': ['anchor'],
-  'پروانه': ['butterfly'],
+  'لوتوس': ['lotus'],
+  'ماندالا': ['mandala', 'winged'],
+  'نقطه': ['mandala'],
+  'کوه': ['moon'],
+  'طبیعت': ['moon', 'botanical'],
+  'برگ': ['botanical'],
+  'گیاه': ['botanical'],
+  'بال': ['winged'],
+  'پشت': ['winged'],
+  'استین': ['sleeve'],
+  'ستاره': ['sleeve'],
+  'هندسی': ['wolf', 'sleeve', 'band'],
+  'دستبند': ['band'],
 };
 
 function matchBundled(item, q) {
-  const label = item.label.toLowerCase();
-  if (label.includes(q)) return true;
-  const keys = FA_KEYWORDS[q] || [];
-  return keys.some((w) => label.includes(w));
+  if (normalizeFaText(item.label).includes(q)) return true;
+  const name = item.id.toLowerCase();
+  return name.includes(q) || (FA_KEYWORDS[q] || []).some((w) => name.includes(w));
 }
 
 function renderBundled() {
@@ -533,6 +532,7 @@ function applyLockState() {
   btn.setAttribute('aria-disabled', colorLocked ? 'true' : 'false');
   const lock = btn.querySelector('.lock');
   if (lock) lock.hidden = !colorLocked;
+  if (!colorLocked) unlockColourPack();
 }
 
 async function loadPanelLock() {
@@ -678,7 +678,8 @@ applyBtn.addEventListener('click', async () => {
   applyBtn.textContent = 'در حال آماده‌سازی طرح…';
   let warning = '';
   try {
-    if (!item.src.startsWith('data:') && !/\.svg($|\?)/i.test(item.src)) {
+    // طرح‌های همراه اپ از قبل شفاف‌اند؛ آدرس فایل می‌ماند تا صحنه‌ی ذخیره‌شده عکس را در خود نداشته باشد
+    if (!item.id.startsWith('local:') && !item.src.startsWith('data:') && !/\.svg($|\?)/i.test(item.src)) {
       const prepared = await prepareTattooImage(item.src);
       item.src = prepared.src;
       item.opaqueRatio = prepared.opaqueRatio;

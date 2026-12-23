@@ -5,12 +5,10 @@ import { uploadUrl } from './uploads-config.js?v=2';
 
 export const TATTOO_DIR = 'assets/tattoos/';
 
-const FALLBACK_FILES = [
-  'tribal.svg', 'rose.svg', 'skull.svg', 'snake.svg',
-  'mandala.svg', 'anchor.svg', 'butterfly.svg',
-];
+// اگر manifest.json خوانده نشود
+const FALLBACK_FILES = ['dotwork-mandala.webp', 'moon-mountains.webp', 'shaded-rose.webp', 'geometric-wolf.webp'];
 
-/** @typedef {{id: string, src: string, label: string, origin: 'local'|'online'|'upload', credit?: string, link?: string}} TattooItem */
+/** @typedef {{id: string, src: string, thumb?: string, label: string, colour?: boolean, origin: 'local'|'online'|'upload', credit?: string, link?: string}} TattooItem */
 
 /** @type {TattooItem[]} */
 const items = [];
@@ -57,6 +55,7 @@ export function findItem(id) {
 }
 
 let localPackPromise = null;
+let colourPack = [];
 
 /** طرح‌های همراه اپلیکیشن را از manifest.json می‌خواند (یک‌بار). */
 export function loadLocalPack() {
@@ -69,18 +68,29 @@ export function loadLocalPack() {
     } catch {
       // بدون manifest هم لیست پیش‌فرض کار می‌کند
     }
-    for (const file of files) {
-      addItem({
+    const items = files.map((entry) => {
+      const { file, thumb, label, colour } = typeof entry === 'string' ? { file: entry } : entry;
+      return {
         id: 'local:' + file,
         src: TATTOO_DIR + file,
-        label: file.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' '),
+        thumb: thumb ? TATTOO_DIR + thumb : undefined,
+        label: label || file.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' '),
+        colour: Boolean(colour),
         origin: 'local',
-      });
-    }
+      };
+    });
+    addItems(items.filter((item) => !item.colour));
+    colourPack = items.filter((item) => item.colour);
     await loadSiteUploads();
     return getItems();
   })();
   return localPackPromise;
+}
+
+/** طرح‌های رنگی همراه اپ فقط وقتی اضافه می‌شوند که قفل طرح‌های رنگی باز باشد. */
+export async function unlockColourPack() {
+  await loadLocalPack();
+  addItems(colourPack);
 }
 
 /** عکس‌های /uploads سایت را به طرح‌های آماده اضافه می‌کند. */

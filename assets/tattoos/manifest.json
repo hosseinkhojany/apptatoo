@@ -1,14 +1,54 @@
 [
-  "wolf.svg",
-  "compass.svg",
-  "koi.svg",
-  "swallow.svg",
-  "dagger-rose.svg",
-  "tribal.svg",
-  "rose.svg",
-  "skull.svg",
-  "snake.svg",
-  "mandala.svg",
-  "anchor.svg",
-  "butterfly.svg"
+  {
+    "file": "dotwork-mandala.webp",
+    "thumb": "thumbs/dotwork-mandala.webp",
+    "label": "ماندالای نقطه‌کاری"
+  },
+  {
+    "file": "moon-mountains.webp",
+    "thumb": "thumbs/moon-mountains.webp",
+    "label": "ماه و کوهستان"
+  },
+  {
+    "file": "shaded-rose.webp",
+    "thumb": "thumbs/shaded-rose.webp",
+    "label": "رز سایه‌دار"
+  },
+  {
+    "file": "geometric-wolf.webp",
+    "thumb": "thumbs/geometric-wolf.webp",
+    "label": "گرگ هندسی"
+  },
+  {
+    "file": "fine-botanical.webp",
+    "thumb": "thumbs/fine-botanical.webp",
+    "label": "شاخه‌ی ظریف"
+  },
+  {
+    "file": "blackwork-band.webp",
+    "thumb": "thumbs/blackwork-band.webp",
+    "label": "بازوبند بلک‌ورک"
+  },
+  {
+    "file": "star-sleeve.webp",
+    "thumb": "thumbs/star-sleeve.webp",
+    "label": "آستین شمسه"
+  },
+  {
+    "file": "winged-back.webp",
+    "thumb": "thumbs/winged-back.webp",
+    "label": "بال و ماندالا (کمر)"
+  },
+  {
+    "file": "colour-butterfly.webp",
+    "thumb": "thumbs/colour-butterfly.webp",
+    "label": "پروانه‌ی رنگی",
+    "colour": true
+  },
+  {
+    "file": "colour-lotus.webp",
+    "thumb": "thumbs/colour-lotus.webp",
+    "label": "نیلوفر رنگی",
+    "colour": true
+  }
 ]

@@ -81,3 +81,23 @@ export function createRelaxedIdleClip(baseClip, name = 'idle_relaxed', hasBone =
 
   return new THREE.AnimationClip(name, DURATION, tracks);
 }
+
+/**
+ * پاها را در کلیپ ایستادن کمی به هم نزدیک می‌کند. کلیپ منبع پاها را حدود ۹ درجه باز نگه می‌دارد که برای
+ * تماشای بدن ژست غیرطبیعی است. کف پا با چرخش برعکس روی زمین صاف می‌ماند.
+ * @param {THREE.AnimationClip} clip
+ * @param {number} degrees
+ */
+export function narrowStance(clip, degrees) {
+  const turn = new THREE.Quaternion();
+  const q = new THREE.Quaternion();
+  const axis = new THREE.Vector3(0, 0, 1);
+  for (const track of clip.tracks) {
+    const m = /^mixamorig(Left|Right)(UpLeg|Foot)\.quaternion$/.exec(track.name);
+    if (!m) continue;
+    const inward = (m[1] === 'Left' ? -1 : 1) * (m[2] === 'Foot' ? -1 : 1);
+    turn.setFromAxisAngle(axis, THREE.MathUtils.degToRad(degrees * inward));
+    for (let i = 0; i < track.values.length; i += 4) q.fromArray(track.values, i).premultiply(turn).toArray(track.values, i);
+  }
+  return clip;
+}

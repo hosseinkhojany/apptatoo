@@ -125,6 +125,24 @@
     .anim-item:hover, .ink-item:hover { border-color: #5b7fd4; }
     .anim-item.selected, .ink-item.selected { border-color: #7ea2ff; }
 
+    .pick-row { display: flex; gap: 6px; margin-bottom: 8px; }
+    .pick-item {
+      flex: 1;
+      border: 2px solid #343945;
+      border-radius: 8px;
+      background: #2d323d;
+      color: #e8e9ec;
+      cursor: pointer;
+      padding: 8px 4px;
+      font-size: 13px;
+    }
+    .pick-item:hover { border-color: #5b7fd4; }
+    .pick-item.selected { border-color: #7ea2ff; }
+    .pick-item:disabled { opacity: 0.4; cursor: default; border-color: #343945; }
+    .tone-item { flex: 1; height: 34px; border: 2px solid #343945; border-radius: 8px; cursor: pointer; }
+    .tone-item.selected { border-color: #7ea2ff; box-shadow: 0 0 0 2px rgba(126, 162, 255, 0.35); }
+    .panel-note { font-size: 11px; color: #7c8494; margin-top: 4px; line-height: 1.6; }
+
     #editor { margin-top: 6px; }
     .slider-row { margin-bottom: 12px; }
     .slider-row label {
@@ -143,8 +161,8 @@
       font-size: 13px;
       cursor: pointer;
     }
-    #move-btn { background: #3d4d75; color: #dfe6ff; }
-    #move-btn:hover { background: #4a5d8c; }
+    #move-btn, #skin-reset-btn { background: #3d4d75; color: #dfe6ff; }
+    #move-btn:hover, #skin-reset-btn:hover { background: #4a5d8c; }
     #delete-btn { background: #6e3535; color: #ffd9d9; }
     #delete-btn:hover { background: #844141; }
 
@@ -515,15 +533,19 @@
         <div id="animation-list"></div>
       </div>
 
+      <h2>بدن و رنگ پوست</h2>
+      <div id="body-list" class="pick-row"></div>
+      <div id="tone-list" class="pick-row"></div>
+
       <div id="skin-section">
         <h2>واقع‌گرایی پوست</h2>
         <div class="slider-row">
           <label>ریزبافت پوست <span id="skin-detail-val"></span></label>
-          <input type="range" id="skin-detail" min="0" max="150" step="1" value="0" />
+          <input type="range" id="skin-detail" min="0" max="150" step="1" value="35" />
         </div>
         <div class="slider-row">
           <label>پخش زیرپوستی <span id="skin-sss-val"></span></label>
-          <input type="range" id="skin-sss" min="0" max="100" step="1" value="55" />
+          <input type="range" id="skin-sss" min="0" max="100" step="1" value="75" />
         </div>
         <div class="slider-row">
           <label>براقی پوست <span id="skin-gloss-val"></span></label>
@@ -538,11 +560,22 @@
         <h2>تنظیمات تتوی انتخاب‌شده</h2>
         <div class="slider-row">
           <label>اندازه <span id="size-val"></span></label>
-          <input type="range" id="size" min="5" max="45" step="1" />
+          <input type="range" id="size" min="2" max="60" step="1" />
         </div>
         <div class="slider-row">
           <label>چرخش <span id="rotation-val"></span></label>
           <input type="range" id="rotation" min="0" max="360" step="1" />
+        </div>
+        <div class="slider-row">
+          <label>سن تتو <span id="age-val"></span></label>
+          <input type="range" id="age" min="0" max="100" step="1" list="age-stops" />
+          <datalist id="age-stops"><option value="0"></option><option value="33"></option><option value="67"></option><option value="100"></option></datalist>
+          <p class="panel-note">برآورد دیداری است، نه پیش‌بینی پزشکی.</p>
+        </div>
+        <div class="slider-row">
+          <label>شیوه‌ی پوشش</label>
+          <div id="wrap-list" class="pick-row"></div>
+          <p id="wrap-note" class="panel-note" hidden>بازوبند و آستین فقط روی بازو و پا فعال است.</p>
         </div>
         <div class="slider-row">
           <label>شفافیت <span id="opacity-val"></span></label>
@@ -616,7 +649,7 @@
     }
   </script>
   <script>window.__API = new URL('api/', document.baseURI).href;</script>
-  <script type="module" src="./src/gallery.js?v=15"></script>
-  <script type="module" src="./src/main.js?v=14"></script>
+  <script type="module" src="./src/gallery.js?v=16"></script>
+  <script type="module" src="./src/main.js?v=15"></script>
 </body>
 </html>

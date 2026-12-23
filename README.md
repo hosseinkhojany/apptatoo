@@ -9,7 +9,7 @@ Built entirely with vanilla JS (no framework) and a purpose-built PHP API.
 
 ## ✨ Features
 
-- **3D body model** with positionable, scalable, rotatable tattoo decals (glTF model + `DecalGeometry`)
+- **3D body model** with positionable, scalable, rotatable tattoos printed into the skin texture (glTF model + custom skin shader)
 - **Tattoo gallery** — built-in SVGs plus database-driven designs (with graceful fallback when there is no DB)
 - **Editor** — smooth body-focus ghost fade, skin texture options, undo/reset, save & reopen (`#saved=ID`)
 - **Admin Panel** (`admin/`) — dashboard stats, designs & categories, uploaded files, users & roles,
@@ -88,6 +88,12 @@ bash tests/api.sh http://localhost/apptatoo/api admin@example.com "Admin123" use
 
 - [LOCAL_SETUP.md](LOCAL_SETUP.md) — full Persian installation & deployment guide (install, DB config, security, manual QA checklist)
 - Pull-request/feature status & history: `DARVINA_*` markdown files in the repo root.
+
+## 🙏 Credits
+
+- Body meshes, rig, skins, hair: [MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2), CC0 1.0. Built by `tools/body-builder` (sources and hashes in `sources.json`).
+- `assets/models/standing_man.glb` (no longer used by the app): "Standing Man" by zhuoyi0904, [Sketchfab](https://sketchfab.com/3d-models/standing-man-8401da7cb2564fc08681836cbeff39bc), CC BY 4.0.
+- Sample designs in `assets/tattoos/*.webp`: original, drawn by `tools/designs`.
 
 ## 📄 License
 

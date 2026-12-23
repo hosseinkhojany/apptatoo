@@ -36,6 +36,7 @@ export const BODY_REGIONS = [
   { id: 'hand', label: 'دست', bone: 'RightHand', dist: 0.5 },
   { id: 'thigh', label: 'ران', bone: 'RightUpLeg', dist: 0.85, h: 0.45, generic: true },
   { id: 'calf', label: 'ساق', bone: 'RightLeg', dist: 0.7, h: 0.25, generic: true },
+  { id: 'foot', label: 'پا', bone: 'RightFoot', dist: 0.5 },
 ];
 
 // GLTFLoader کاراکترهای رزرو‌شده (از جمله «:») را از نام گره حذف می‌کند و خروجی
@@ -68,12 +69,12 @@ export function fullBodyView(box, camera) {
  * @param {THREE.PerspectiveCamera} opts.camera
  * @param {import('three/addons/controls/OrbitControls.js').OrbitControls} opts.controls
  * @param {HTMLElement} opts.dom بوم رندرر (شنونده‌ی دابل‌تپ)
- * @param {THREE.Object3D} opts.root ریشه‌ی مدل
+ * @param {() => THREE.Object3D} opts.root ریشه‌ی مدل فعلی
  * @param {() => THREE.Box3} opts.box باکس فعلی مدل
- * @param {() => THREE.Object3D[]} opts.pickMeshes مش‌های قابل فوکوس
+ * @param {(raycaster: THREE.Raycaster) => THREE.Vector3 | null} opts.pick نقطه‌ی برخورد پرتو با بدن
  * @param {() => boolean} opts.isBusy وقتی حالت قرارگیری/جابجایی مسلح است، دابل‌تپ نباید فوکوس کند
  */
-export function createCameraNav({ camera, controls, dom, root, box, pickMeshes, isBusy }) {
+export function createCameraNav({ camera, controls, dom, root, box, pick, isBusy }) {
   const fromPos = new THREE.Vector3();
   const fromTarget = new THREE.Vector3();
   const toPos = new THREE.Vector3();
@@ -121,11 +122,12 @@ export function createCameraNav({ camera, controls, dom, root, box, pickMeshes, 
     camera.position.add(shift);
   }
 
+  /** @returns {boolean} آیا دوربین در این فریم جابه‌جا شد */
   function update(delta) {
     if (!tweening) {
-      controls.update();
+      const moved = controls.update();
       clampTarget();
-      return;
+      return moved;
     }
     elapsed += delta;
     const k = easeInOut(Math.min(1, elapsed / TWEEN_SECONDS));
@@ -136,6 +138,7 @@ export function createCameraNav({ camera, controls, dom, root, box, pickMeshes, 
       tweening = false;
       controls.update(); // همگام‌سازی وضعیت داخلی کنترل با موقعیت جدید
     }
+    return true;
   }
 
   /** هدف را روی نقطه می‌برد و زاویه و فاصله‌ی فعلی را حفظ می‌کند */
@@ -151,8 +154,8 @@ export function createCameraNav({ camera, controls, dom, root, box, pickMeshes, 
 
   // مرکز عضو، نه مفصل: نقطه‌ی وسط استخوان و اولین فرزند استخوانی‌اش
   function regionPoint(def) {
-    root.updateMatrixWorld(true);
-    const bone = findBone(root, def.bone);
+    root().updateMatrixWorld(true);
+    const bone = findBone(root(), def.bone);
     if (bone) {
       const p = bone.getWorldPosition(new THREE.Vector3());
       const child = bone.children.find((c) => c.isBone);
@@ -187,7 +190,7 @@ export function createCameraNav({ camera, controls, dom, root, box, pickMeshes, 
 
   /** ناحیه‌هایی که روی این مدل معنا دارند (مدل بدون ریگ فقط ناحیه‌های محوری) */
   function availableRegions() {
-    return BODY_REGIONS.filter((def) => def.generic || Boolean(findBone(root, def.bone)));
+    return BODY_REGIONS.filter((def) => def.generic || Boolean(findBone(root(), def.bone)));
   }
 
   // ---------- دابل‌تپ ----------
@@ -215,8 +218,8 @@ export function createCameraNav({ camera, controls, dom, root, box, pickMeshes, 
       -((e.clientY - rect.top) / rect.height) * 2 + 1,
     );
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(pickMeshes(), false);
-    if (hits.length > 0) focusPoint(hits[0].point);
+    const point = pick(raycaster);
+    if (point) focusPoint(point);
   });
 
   return { update, focusPoint, goRegion, goDirection, reset, availableRegions, cancel };
