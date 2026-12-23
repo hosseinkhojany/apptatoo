@@ -43,6 +43,16 @@ git clone https://github.com/satouhacker369/apptatoo.git
 5. **Delete `api/install.php` after install** (security).
 6. Admin: `http://localhost/apptatoo/admin/`  ·  User: `http://localhost/apptatoo/account/`
 
+### Without XAMPP — one command
+
+```bash
+node tools/run.mjs      # Windows: .\run.cmd
+```
+
+Starts the front end and, if PHP 8+ is installed, the PHP backend behind the same address
+(default `http://127.0.0.1:8080/`, next free port if busy). Needs Node.js. MySQL must already be running.
+Options: `--port 9000`, `--no-open`; set `PHP_BIN` to choose a specific PHP. For local development only.
+
 ### Without XAMPP — PHP built-in server
 
 ```bash
